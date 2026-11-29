@@ -1,7 +1,7 @@
 {
-  "versionCode": 30,
-  "versionName": "1.29",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/Dozjlc-tool-v1.29.apk",
-  "sha256": "5deef01aa2744f7a0981814283d0df548d0a3d9adfc733904e6ae27f8e218907",
-  "notes": "Boot 更新改为 Dozjlc-nb 一次性卡密；密钥框精简；下载、检测槽位、替换和 10 秒重启倒计时。"
+  "versionCode": 31,
+  "versionName": "1.30",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/Dozjlc-tool-v1.30.apk",
+  "sha256": "47a8ef7d7d2298c57a7700abceb12abac55711e1239829163aae2bb4dfd38d85",
+  "notes": "卡密改为 Cloudflare 全局一次性核销；密钥框精简；下载、槽位检测、替换和 10 秒重启倒计时。"
 }
