@@ -1,7 +1,7 @@
 {
-  "versionCode": 28,
-  "versionName": "1.27",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/Dozjlc-tool-v1.27.apk",
-  "sha256": "d48ef6d14953e1ecdf85d31361275e61c05daba29455d73d22d7d4a156687ade",
-  "notes": "新增作者维护入口：作者行连点 7 次，输入密钥后自动下载并校验 new-boot.img，按当前槽位写入 boot 并重启。"
+  "versionCode": 29,
+  "versionName": "1.28",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/Dozjlc-tool-v1.28.apk",
+  "sha256": "d74093b527bbca398d9ef0bbaccb4b5485a3b44010a5b936bc2b52e921334b82",
+  "notes": "作者行连点 7 次进入 Boot 更新；密钥错误提示找作者；验证通过后下载 new-boot.img，按当前槽位写入并重启。"
 }
