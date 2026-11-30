@@ -14,6 +14,10 @@ final class RootShell {
         void onBytes(long copied, long total);
     }
 
+    interface ProcessCallback {
+        void onStarted(Process process);
+    }
+
     static final class Result {
         final int exit;
         final String output;
@@ -79,7 +83,14 @@ final class RootShell {
 
     static Result runWithProgress(String command, long expected, Progress progress)
             throws IOException, InterruptedException {
+        return runWithProgress(command, expected, progress, null);
+    }
+
+    static Result runWithProgress(String command, long expected, Progress progress,
+                                  ProcessCallback callback)
+            throws IOException, InterruptedException {
         Process p = start(command);
+        if (callback != null) callback.onStarted(p);
         StringBuilder all = new StringBuilder();
         StringBuilder line = new StringBuilder();
         Pattern bytesPattern = Pattern.compile("(?i)(\\d+)\\s+bytes");

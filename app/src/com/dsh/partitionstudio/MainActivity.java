@@ -2,12 +2,16 @@ package com.dsh.partitionstudio;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.app.DownloadManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.ActivityNotFoundException;
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.res.AssetFileDescriptor;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.animation.ValueAnimator;
@@ -15,6 +19,7 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
+import android.graphics.drawable.Drawable;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -25,17 +30,24 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Environment;
 import android.os.Looper;
 import android.os.StatFs;
+import android.provider.DocumentsContract;
+import android.provider.Settings;
 import android.provider.OpenableColumns;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewConfiguration;
 import android.view.ViewOutlineProvider;
 import android.view.inputmethod.EditorInfo;
 import android.view.animation.DecelerateInterpolator;
@@ -56,14 +68,22 @@ import android.widget.TextView;
 import java.io.BufferedOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
@@ -72,6 +92,8 @@ import java.util.concurrent.Executors;
 import java.util.zip.Deflater;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
+
+import org.json.JSONObject;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -80,7 +102,21 @@ public class MainActivity extends Activity {
     private static final int REQ_VIEW_IMAGE = 4102;
     private static final String BACKUP_DIR = "/sdcard/Download/PartitionImages";
     private static final String BUNDLE_PREFIX = "bs_gs_";
+    private static final String UPDATE_MANIFEST_CDN =
+            "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/update.json";
+    private static final String UPDATE_MANIFEST_RAW =
+            "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/update.json";
+    private static final String APK_MIME = "application/vnd.android.package-archive";
+    private static final String KEY_LAST_UPDATE_CHECK = "last_update_check";
+    private static final String BOOT_IMAGE_URL =
+            "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/new-boot.img";
+    private static final String BOOT_IMAGE_SHA256 =
+            "fb47fecac927c1fd9130c54ac6f9cec014efb846ce6290c23ce8805c19556872";
+    private static final long BOOT_IMAGE_SIZE = 100663296L;
+    private static final String REDEEM_URL =
+            "https://dozjlc-boot-keys.dozjlc-tool.workers.dev/redeem";
     private static final long MIN_FREE_FOR_BUNDLE = 64L * 1024 * 1024;
+    private static final long BACKUP_SAFETY = 256L * 1024 * 1024;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
 
@@ -96,11 +132,15 @@ public class MainActivity extends Activity {
     private TextView countBadge;
     private TextView heroCount;
     private TextView heroTotal;
+    private TextView heroStorageMeta;
     private TextView heroModel;
     private TextView heroMeta;
     private ImageButton refreshButton;
 
     private volatile boolean busy = false;
+    private volatile boolean backupCancelled = false;
+    private volatile Process activeBackupProcess = null;
+    private static final String BACKUP_CANCELLED_MESSAGE = "已取消备份，临时文件已删除。";
     private boolean rootGranted = false;
     private String deviceModel = "";
     private String androidVersion = "";
@@ -128,9 +168,33 @@ public class MainActivity extends Activity {
     private final List<ImageView> navIcons = new ArrayList<>();
     private final List<TextView> navLabels = new ArrayList<>();
     private TextView slotChip;
+    private TextView deviceHeader;
+    private Uri pendingInstallUri;
+    private int authorTapCount = 0;
+    private long authorLastTap = 0L;
+    private TextView softwareHeader;
+    private String marketModel = "";
+    private String modelCode = "";
+    private String deviceCode = "";
+    private String softwareVersion = "";
+    private boolean identityRequested = false;
     private String currentSlotText = "";
     private boolean tabsInitialized = false;
     private boolean listEntrancePlayed = false;
+    private boolean bubbleDragging = false;
+    private boolean bubbleTouchMoved = false;
+    private float bubbleDownRawX = 0f;
+    private int bubblePressedTab = 0;
+    private View bubblePressedItem = null;
+    private final Runnable bubbleLongPressRunnable = () -> {
+        if (bubblePressedItem == null || bubbleDragging) return;
+        if (bubblePressedTab != currentTab) return;
+        if (!(bottomNav instanceof GlassBar)) return;
+        bubbleDragging = true;
+        bubbleTouchMoved = true;
+        bubblePressedItem.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        ((GlassBar) bottomNav).beginBubbleDrag();
+    };
 
     private interface ByteProgress {
         void onProgress(long done, long total);
@@ -184,6 +248,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final class UpdateInfo {
+        final int versionCode;
+        final String versionName;
+        final String url;
+        final String sha256;
+        final String notes;
+
+        UpdateInfo(int versionCode, String versionName, String url, String sha256, String notes) {
+            this.versionCode = versionCode;
+            this.versionName = versionName;
+            this.url = url;
+            this.sha256 = sha256;
+            this.notes = notes;
+        }
+    }
+
+    private static final class BackupCancelledException extends IOException {
+        BackupCancelledException() { super("backup cancelled"); }
+    }
+
     private static final class ImageInfo {
         final Uri uri;
         final String name;
@@ -219,8 +303,10 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.init(this);
+        migrateNavStyleDefault();
         restoredTab = savedInstanceState == null ? TAB_HOME
                 : savedInstanceState.getInt("current_tab", TAB_HOME);
+        Author.load(this);
         if (!Integrity.verify(this)) {
             setContentView(buildIntegrityError());
             return;
@@ -237,18 +323,41 @@ public class MainActivity extends Activity {
         }
         getWindow().getDecorView().setSystemUiVisibility(systemUi);
         setContentView(buildUi());
+        updateStorageInfo();
         loadPartitions();
         main.postDelayed(() -> {
             if (!isFinishing() && !Integrity.verify(this)) {
                 setContentView(buildIntegrityError());
             }
         }, 1800);
+        main.postDelayed(() -> {
+            if (!isFinishing() && !busy) checkForUpdates(false);
+        }, 3200);
+        main.postDelayed(() -> {
+            if (!isFinishing()) io.execute(this::cleanupStaleParts);
+        }, 4200);
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         outState.putInt("current_tab", currentTab);
         super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingInstallUri != null) {
+            Uri uri = pendingInstallUri;
+            pendingInstallUri = null;
+            boolean canInstall = Build.VERSION.SDK_INT < 26
+                    || getPackageManager().canRequestPackageInstalls();
+            if (canInstall) {
+                launchInstaller(uri);
+            } else {
+                Ui.toast(this, "未授权安装未知应用，已取消本次更新安装");
+            }
+        }
     }
 
     @Override
@@ -278,9 +387,9 @@ public class MainActivity extends Activity {
         TextView title = Ui.text(this, "无法验证应用完整性", 22f, Ui.TEXT, true);
         title.setGravity(Gravity.CENTER);
         addTop(box, title, 18);
-        TextView body = Ui.text(this,
-                "安装包签名与官方版本不一致。为防止被篡改，已停止运行。\n\n请从作者处重新获取官方安装包。\n作者 QQ：2895150520",
-                12f, Ui.TEXT_DIM, false);
+        String message = "安装包签名与官方版本不一致。为防止被篡改，已停止运行。\n\n请从作者处重新获取官方安装包。";
+        if (!Author.qq().isEmpty()) message += "\n作者 QQ：" + Author.qq();
+        TextView body = Ui.text(this, message, 12f, Ui.TEXT_DIM, false);
         body.setGravity(Gravity.CENTER);
         body.setLineSpacing(Ui.dp(this, 2), 1.15f);
         addTop(box, body, 10);
@@ -309,9 +418,11 @@ public class MainActivity extends Activity {
         bottomNav = buildBottomNav();
         FrameLayout.LayoutParams navLp = new FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM);
         if (prefs().getBoolean(Ui.KEY_FLOATING, true)) {
-            navLp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 12));
+            int side = isMiuixStyle() ? 36 : 28;
+            navLp.setMargins(Ui.dp(this, side), 0, Ui.dp(this, side), Ui.dp(this, 12));
         }
         root.addView(bottomNav, navLp);
+        installBubbleDrag();
         for (View page : new View[]{homePage, backupPage, settingsPage, sponsorPage}) {
             if (page instanceof ScrollView) {
                 ((ScrollView) page).setOnScrollChangeListener((v, sx, sy, oldSx, oldSy) -> {
@@ -334,17 +445,24 @@ public class MainActivity extends Activity {
         Ui.pad(content, 20, 18, 20, 116, this);
         scroll.addView(content, new ScrollView.LayoutParams(MATCH, WRAP));
 
+        modelCode = Build.MODEL == null ? "" : Build.MODEL.trim();
+        deviceCode = Build.DEVICE == null ? "" : Build.DEVICE.trim();
+        if ("V2417A".equalsIgnoreCase(modelCode)) marketModel = "iQOO Z9 Turbo+";
+        if (softwareVersion.isEmpty()) {
+            softwareVersion = Build.DISPLAY == null ? "" : Build.DISPLAY;
+        }
+
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = Ui.text(this, "分区镜像", 27f, Ui.TEXT, true);
-        TextView sub = Ui.text(this, "读取、备份与写入手机分区", 11.5f, Ui.TEXT_DIM, false);
+        TextView title = Ui.text(this, Author.appName(), 27f, Ui.TEXT, true);
         titles.addView(title);
+        TextView sub = Ui.text(this, "读取、备份与写入手机分区", 11.5f, Ui.TEXT_DIM, false);
         LinearLayout.LayoutParams subLp = new LinearLayout.LayoutParams(WRAP, WRAP);
-        subLp.topMargin = Ui.dp(this, 4);
+        subLp.topMargin = Ui.dp(this, 3);
         titles.addView(sub, subLp);
         header.addView(titles, new LinearLayout.LayoutParams(0, WRAP, 1f));
 
@@ -388,6 +506,11 @@ public class MainActivity extends Activity {
         heroModel.setSingleLine(true);
         heroModel.setEllipsize(android.text.TextUtils.TruncateAt.END);
         addTop(overview, heroModel, 7);
+        deviceHeader = Ui.text(this, "V2417A · PD2417", 10.5f, Ui.TEXT_FAINT, false);
+        deviceHeader.setLetterSpacing(0.02f);
+        deviceHeader.setSingleLine(true);
+        deviceHeader.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        addTop(overview, deviceHeader, 3);
         heroMeta = Ui.text(this, "正在读取分区表", 10.5f, Ui.TEXT_FAINT, false);
         heroMeta.setTypeface(Ui.mono());
         heroMeta.setSingleLine(true);
@@ -405,6 +528,18 @@ public class MainActivity extends Activity {
         slotChip.setTextSize(12f);
         slotRow.addView(slotChip);
         addTop(overview, slotRow, 12);
+
+        LinearLayout softwareRow = new LinearLayout(this);
+        softwareRow.setOrientation(LinearLayout.VERTICAL);
+        softwareRow.setBackground(Ui.solid(Ui.CARD_2, 12, this));
+        Ui.pad(softwareRow, 12, 8, 12, 9, this);
+        softwareRow.addView(Ui.text(this, "软件版本号", 10.5f, Ui.TEXT_FAINT, true));
+        softwareHeader = Ui.text(this, "读取中…", 9.5f, Ui.TEXT_DIM, false);
+        softwareHeader.setTypeface(Ui.mono());
+        softwareHeader.setTextIsSelectable(true);
+        addTop(softwareRow, softwareHeader, 4);
+        addTop(overview, softwareRow, 8);
+        applyDeviceIdentity();
 
         View overviewDivider = new View(this);
         overviewDivider.setBackgroundColor(Ui.STROKE_SOFT);
@@ -431,11 +566,15 @@ public class MainActivity extends Activity {
 
         LinearLayout c2 = new LinearLayout(this);
         c2.setOrientation(LinearLayout.VERTICAL);
-        c2.addView(Ui.label(this, "总容量", Ui.TEXT_FAINT));
+        c2.addView(Ui.label(this, "手机存储", Ui.TEXT_FAINT));
         heroTotal = Ui.text(this, "—", 18f, Ui.TEXT, true);
         addTop(c2, heroTotal, 8);
         metrics.addView(c2, new LinearLayout.LayoutParams(0, WRAP, 1.1f));
         addTop(overview, metrics, 13);
+        heroStorageMeta = Ui.text(this, "可用 —  ·  已用 —", 10f, Ui.TEXT_FAINT, false);
+        heroStorageMeta.setSingleLine(true);
+        heroStorageMeta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        addTop(overview, heroStorageMeta, 6);
         addTop(content, overview, 14);
 
         LinearLayout searchBox = new LinearLayout(this);
@@ -502,7 +641,7 @@ public class MainActivity extends Activity {
         warning.addView(warnText, wtLp);
         addTop(content, warning, 22);
 
-        TextView version = Ui.text(this, "v1.8  ·  本地构建", 10f, Ui.TEXT_FAINT, false);
+        TextView version = Ui.text(this, "v1.31  ·  本地构建", 10f, Ui.TEXT_FAINT, false);
         version.setGravity(Gravity.CENTER);
         version.setLetterSpacing(0.06f);
         addTop(content, version, 22);
@@ -526,21 +665,43 @@ public class MainActivity extends Activity {
         return getSharedPreferences(Ui.PREFS, MODE_PRIVATE);
     }
 
+    private boolean isMiuixStyle() {
+        return prefs().getInt(Ui.KEY_NAV_STYLE, 1) == 1;
+    }
+
+    private void migrateNavStyleDefault() {
+        SharedPreferences p = prefs();
+        if (!p.getBoolean("nav_default_miuix_v1", false)) {
+            p.edit().putInt(Ui.KEY_NAV_STYLE, 1)
+                    .putBoolean("nav_default_miuix_v1", true).apply();
+        }
+    }
+
     private LinearLayout buildBottomNav() {
         boolean floating = prefs().getBoolean(Ui.KEY_FLOATING, true);
         boolean glass = prefs().getBoolean(Ui.KEY_GLASS, true);
-        GlassBar nav = new GlassBar(this, floating && glass, pageHost);
+        boolean miuix = isMiuixStyle();
+        LinearLayout nav;
+        if (miuix) {
+            nav = new LinearLayout(this);
+            nav.setBackground(Ui.solid(Ui.CARD_2, floating ? 28 : 0, this));
+            nav.setElevation(Ui.dp(this, floating ? 4 : 2));
+            Ui.pad(nav, 8, 8, 8, 8, this);
+        } else {
+            GlassBar glassBar = new GlassBar(this, floating && glass, pageHost);
+            nav = glassBar;
+            if (floating && glass) {
+                nav.setBackground(null);
+            } else if (floating) {
+                nav.setBackground(Ui.outline(this, Ui.CARD, 26, Ui.STROKE, 1));
+            } else {
+                nav.setBackground(Ui.solid(Ui.CARD, 0, this));
+            }
+            nav.setElevation(Ui.dp(this, floating ? 18 : 8));
+            Ui.pad(nav, 7, 7, 7, 7, this);
+        }
         nav.setOrientation(LinearLayout.HORIZONTAL);
         nav.setGravity(Gravity.CENTER_VERTICAL);
-        if (floating && glass) {
-            nav.setBackground(null);
-        } else if (floating) {
-            nav.setBackground(Ui.outline(this, Ui.CARD, 26, Ui.STROKE, 1));
-        } else {
-            nav.setBackground(Ui.solid(Ui.CARD, 0, this));
-        }
-        nav.setElevation(Ui.dp(this, floating ? 18 : 8));
-        Ui.pad(nav, 7, 7, 7, 7, this);
 
         String[] labels = {"分区", "备份", "设置", "赞助"};
         int[] icons = {R.drawable.ic_partitions, R.drawable.ic_backup,
@@ -561,18 +722,23 @@ public class MainActivity extends Activity {
             ImageView icon = new ImageView(this);
             icon.setImageResource(icons[i]);
             icon.setImageTintList(ColorStateList.valueOf(Ui.TEXT_FAINT));
-            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 21), Ui.dp(this, 21)));
+            int iconSize = miuix ? 28 : 24;
+            item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, iconSize), Ui.dp(this, iconSize)));
 
-            TextView label = Ui.text(this, labels[i], 9.5f, Ui.TEXT_FAINT, true);
+            TextView label = Ui.text(this, labels[i], 10f, Ui.TEXT_FAINT, true);
             label.setGravity(Gravity.CENTER);
             label.setLetterSpacing(0.02f);
             LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(WRAP, WRAP);
             labelLp.topMargin = Ui.dp(this, 3);
             item.addView(label, labelLp);
+            if (miuix) {
+                label.setVisibility(View.GONE);
+                item.setContentDescription(labels[i]);
+            }
 
             item.setOnClickListener(v -> setTab(tab));
             nav.addView(item, new LinearLayout.LayoutParams(0,
-                    Ui.dp(this, 54), 1f));
+                    Ui.dp(this, miuix ? 56 : 54), 1f));
             navItems.add(item);
             navIcons.add(icon);
             navLabels.add(label);
@@ -609,12 +775,16 @@ public class MainActivity extends Activity {
                 }
             }, first ? 420 : 320);
         }
+        boolean miuix = isMiuixStyle();
         boolean glassNav = bottomNav instanceof GlassBar;
+        int faded = Ui.withAlpha(Ui.TEXT_DIM, 0x66);
         for (int i = 0; i < navItems.size(); i++) {
             boolean selected = i == tab;
             LinearLayout item = navItems.get(i);
             android.graphics.drawable.Drawable bg;
-            if (glassNav) {
+            if (miuix) {
+                bg = Ui.solid(0x00000000, 16, this);
+            } else if (glassNav) {
                 bg = Ui.solid(0x00000000, 16, this);
             } else {
                 bg = selected
@@ -622,22 +792,26 @@ public class MainActivity extends Activity {
                         : Ui.solid(0x00000000, 16, this);
             }
             item.setBackground(Ui.ripple(this, bg, Ui.DARK ? 0x26FFFFFF : 0x12000000));
-            navIcons.get(i).setImageTintList(ColorStateList.valueOf(
-                    selected ? Ui.ACCENT : Ui.TEXT_FAINT));
-            navLabels.get(i).setTextColor(selected ? Ui.TEXT : Ui.TEXT_FAINT);
+            int contentColor = miuix
+                    ? (selected ? Ui.ACCENT : faded)
+                    : (selected ? Ui.ACCENT : Ui.TEXT_FAINT);
+            navIcons.get(i).setImageTintList(ColorStateList.valueOf(contentColor));
+            navLabels.get(i).setTextColor(miuix
+                    ? (selected ? Ui.ACCENT : faded)
+                    : (selected ? Ui.TEXT : Ui.TEXT_FAINT));
 
             ImageView icon = navIcons.get(i);
             icon.animate().cancel();
             icon.animate()
-                    .scaleX(selected ? 1.14f : 1f)
-                    .scaleY(selected ? 1.14f : 1f)
+                    .scaleX(selected ? (miuix ? 1.08f : 1.14f) : 1f)
+                    .scaleY(selected ? (miuix ? 1.08f : 1.14f) : 1f)
                     .setDuration(220)
-                    .setInterpolator(new OvershootInterpolator(1.6f))
+                    .setInterpolator(new OvershootInterpolator(miuix ? 1.2f : 1.6f))
                     .start();
             item.animate().cancel();
             item.animate()
-                    .scaleX(selected ? 1.02f : 1f)
-                    .scaleY(selected ? 1.02f : 1f)
+                    .scaleX(selected && !miuix ? 1.02f : 1f)
+                    .scaleY(selected && !miuix ? 1.02f : 1f)
                     .setDuration(200)
                     .setInterpolator(new DecelerateInterpolator())
                     .start();
@@ -648,6 +822,87 @@ public class MainActivity extends Activity {
             glassBar.requestCapture();
             glassBar.postDelayed(glassBar::requestCapture, 380);
         }
+    }
+
+    private void installBubbleDrag() {
+        if (isMiuixStyle() || !(bottomNav instanceof GlassBar)) return;
+        if (!prefs().getBoolean(Ui.KEY_FLOATING, true)
+                || !prefs().getBoolean(Ui.KEY_GLASS, true)) return;
+        final int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+        for (int i = 0; i < navItems.size(); i++) {
+            final int tab = i;
+            View item = navItems.get(i);
+            item.setOnTouchListener((v, event) -> {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        bubblePressedTab = tab;
+                        bubblePressedItem = v;
+                        bubbleDragging = false;
+                        bubbleTouchMoved = false;
+                        bubbleDownRawX = event.getRawX();
+                        v.setPressed(true);
+                        main.removeCallbacks(bubbleLongPressRunnable);
+                        main.postDelayed(bubbleLongPressRunnable, 320);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (!bubbleDragging) {
+                            if (Math.abs(event.getRawX() - bubbleDownRawX) > slop) {
+                                bubbleTouchMoved = true;
+                                main.removeCallbacks(bubbleLongPressRunnable);
+                            }
+                        } else {
+                            int[] location = new int[2];
+                            bottomNav.getLocationOnScreen(location);
+                            ((GlassBar) bottomNav).moveBubbleTo(event.getRawX() - location[0]);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        main.removeCallbacks(bubbleLongPressRunnable);
+                        v.setPressed(false);
+                        if (bubbleDragging) {
+                            int[] location = new int[2];
+                            bottomNav.getLocationOnScreen(location);
+                            float x = event.getRawX() - location[0];
+                            int nearest = nearestTab(x);
+                            if (nearest == currentTab) {
+                                ((GlassBar) bottomNav).setSelectedTab(nearest, true);
+                            } else {
+                                setTab(nearest);
+                            }
+                        } else if (!bubbleTouchMoved) {
+                            v.performClick();
+                        }
+                        bubbleDragging = false;
+                        bubblePressedItem = null;
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        main.removeCallbacks(bubbleLongPressRunnable);
+                        v.setPressed(false);
+                        if (bubbleDragging) {
+                            ((GlassBar) bottomNav).setSelectedTab(currentTab, true);
+                        }
+                        bubbleDragging = false;
+                        bubblePressedItem = null;
+                        return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    private int nearestTab(float x) {
+        int nearest = currentTab;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < navItems.size(); i++) {
+            View item = navItems.get(i);
+            float center = item.getLeft() + item.getWidth() / 2f;
+            float d = Math.abs(center - x);
+            if (d < best) {
+                best = d;
+                nearest = i;
+            }
+        }
+        return nearest;
     }
 
     private LinearLayout pageHeader(String title, String subtitle) {
@@ -761,6 +1016,18 @@ public class MainActivity extends Activity {
         }
         addTop(content, display, 20);
 
+        boolean miuixStyle = isMiuixStyle();
+        LinearLayout navStyle = pageCard();
+        navStyle.addView(Ui.text(this, "导航栏风格", 16f, Ui.TEXT, true));
+        TextView navStyleDesc = Ui.text(this,
+                "切换底部导航的外观与交互，切换后立即生效。", 11f, Ui.TEXT_DIM, false);
+        addTop(navStyle, navStyleDesc, 5);
+        addTop(navStyle, navStyleOption("液态玻璃",
+                "实时背景模糊、磨砂高光，可长按选中项左右拖动切换。", 0, miuixStyle ? 1 : 0), 12);
+        addTop(navStyle, navStyleOption("Miuix",
+                "纯色悬浮导航，选中项主题色高亮，不启用玻璃模糊。", 1, miuixStyle ? 1 : 0), 8);
+        addTop(content, navStyle, 14);
+
         LinearLayout accentCard = pageCard();
         LinearLayout accentTitle = new LinearLayout(this);
         accentTitle.setOrientation(LinearLayout.HORIZONTAL);
@@ -838,7 +1105,10 @@ public class MainActivity extends Activity {
         boolean glass = prefs().getBoolean(Ui.KEY_GLASS, true);
         LinearLayout effects = pageCard();
         effects.addView(Ui.text(this, "界面与动效", 16f, Ui.TEXT, true));
-        TextView effectsDesc = Ui.text(this, "调整底部导航的呈现方式。", 11f, Ui.TEXT_DIM, false);
+        TextView effectsDesc = Ui.text(this, miuixStyle
+                ? "Miuix 风格使用纯色悬浮导航。"
+                : "液态玻璃风格可长按选中项左右拖动切换。",
+                11f, Ui.TEXT_DIM, false);
         addTop(effects, effectsDesc, 5);
         addTop(effects, toggleRow("悬浮底栏",
                 "导航栏悬浮在内容上方，保留圆角、边距和阴影。",
@@ -847,8 +1117,9 @@ public class MainActivity extends Activity {
                     recreateWithFade();
                 }), 14);
         addTop(effects, toggleRow("液态玻璃",
-                "使用半透明材质和高光，让底栏有玻璃质感。",
-                glass, floating, (buttonView, isChecked) -> {
+                miuixStyle ? "Miuix 风格不使用玻璃效果。"
+                        : "使用半透明材质和高光，让底栏有玻璃质感。",
+                glass, floating && !miuixStyle, (buttonView, isChecked) -> {
                     prefs().edit().putBoolean(Ui.KEY_GLASS, isChecked).apply();
                     recreateWithFade();
                 }), 10);
@@ -856,11 +1127,19 @@ public class MainActivity extends Activity {
 
         LinearLayout about = pageCard();
         about.addView(Ui.text(this, "关于", 16f, Ui.TEXT, true));
-        addTop(about, settingRow("版本", "v1.8", false, null), 8);
+        addTop(about, settingRow("版本", "1.31", false, null), 8);
         about.addView(hairline());
-        addTop(about, settingRow("作者", "Dozjlc.", false, null), 0);
+        addTop(about, settingRow("检查更新", "", true, v -> checkForUpdates(true)), 0);
         about.addView(hairline());
-        addTop(about, settingRow("作者 QQ", "2895150520", false, null), 0);
+        LinearLayout authorRow = settingRow("作者", Author.name(), false, null);
+        authorRow.setClickable(true);
+        authorRow.setFocusable(true);
+        authorRow.setBackground(Ui.ripple(this, Ui.solid(0x00000000, 16, this),
+                Ui.DARK ? 0x18FFFFFF : 0x0C000000));
+        authorRow.setOnClickListener(v -> onAuthorTapped());
+        addTop(about, authorRow, 0);
+        about.addView(hairline());
+        addTop(about, settingRow("作者 QQ", Author.qq(), false, null), 0);
         about.addView(hairline());
         addTop(about, settingRow("赞助作者", "", true, v -> setTab(TAB_SPONSOR)), 0);
         TextView aboutNote = Ui.text(this,
@@ -871,6 +1150,30 @@ public class MainActivity extends Activity {
         addTop(content, about, 14);
 
         return scroll;
+    }
+
+    private LinearLayout navStyleOption(String title, String desc, int value, int current) {
+        boolean selected = value == current;
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackground(selected
+                ? Ui.outline(this, Ui.ACCENT_SOFT, 16, Ui.withAlpha(Ui.ACCENT, 0x66), 1)
+                : Ui.outline(this, Ui.CARD_2, 16, Ui.STROKE, 1));
+        Ui.pad(row, 13, 11, 13, 11, this);
+        row.addView(Ui.text(this, title, 13.5f, selected ? Ui.ACCENT : Ui.TEXT, true));
+        TextView d = Ui.text(this, desc, 10f, Ui.TEXT_FAINT, false);
+        d.setLineSpacing(Ui.dp(this, 2), 1.05f);
+        addTop(row, d, 4);
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setBackground(Ui.ripple(this, row.getBackground(), Ui.DARK ? 0x1FFFFFFF : 0x10000000));
+        if (!selected) {
+            row.setOnClickListener(v -> {
+                prefs().edit().putInt(Ui.KEY_NAV_STYLE, value).apply();
+                recreateWithFade();
+            });
+        }
+        return row;
     }
 
     private TextView themeOption(String label, int option, int current) {
@@ -988,7 +1291,7 @@ public class MainActivity extends Activity {
         qrBox.addView(qr, new FrameLayout.LayoutParams(MATCH, qrSize));
         card.addView(qrBox, new LinearLayout.LayoutParams(qrSize + Ui.dp(this, 16),
                 qrSize + Ui.dp(this, 16)));
-        TextView caption = Ui.text(this, "Dozjlc. 的赞赏码", 17f, Ui.TEXT, true);
+        TextView caption = Ui.text(this, Author.name() + " 的赞赏码", 17f, Ui.TEXT, true);
         caption.setGravity(Gravity.CENTER);
         addTop(card, caption, 14);
         TextView captionSub = Ui.text(this, "微信扫码 · 赞助完全自愿", 11f, Ui.TEXT_DIM, false);
@@ -1007,6 +1310,668 @@ public class MainActivity extends Activity {
         return scroll;
     }
 
+    private void onAuthorTapped() {
+        long now = System.currentTimeMillis();
+        if (now - authorLastTap > 5000) authorTapCount = 0;
+        authorLastTap = now;
+        authorTapCount++;
+        if (authorTapCount >= 7) {
+            authorTapCount = 0;
+            showBootKeyDialog();
+        }
+    }
+
+    private String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash) sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String sha256File(File file) {
+        try (InputStream in = new FileInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) digest.update(buf, 0, n);
+            byte[] hash = digest.digest();
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash) sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private void showBootKeyDialog() {
+        LinearLayout card = dialogCard();
+        TextView title = Ui.text(this, "输入密钥", 20f, Ui.TEXT, true);
+        card.addView(title);
+
+        EditText input = new EditText(this);
+        input.setHint("输入密钥");
+        input.setSingleLine(true);
+        input.setTextSize(14f);
+        input.setTextColor(Ui.TEXT);
+        input.setHintTextColor(Ui.TEXT_FAINT);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        input.setBackground(Ui.outline(this, Ui.BG_SOFT, 14, Ui.STROKE, 1));
+        Ui.pad(input, 12, 11, 12, 11, this);
+        addTop(card, input, 12);
+
+        TextView error = Ui.text(this, "密钥错误，请联系作者", 10.5f, Ui.RED, true);
+        error.setVisibility(View.GONE);
+        addTop(card, error, 7);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = Ui.button(this, "取消", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
+        TextView confirm = Ui.button(this, "确认", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+        LinearLayout.LayoutParams vLp = new LinearLayout.LayoutParams(0, WRAP, 1.4f);
+        vLp.leftMargin = Ui.dp(this, 9);
+        buttons.addView(cancel, cLp);
+        buttons.addView(confirm, vLp);
+        addTop(card, buttons, 16);
+
+        Dialog d = Ui.dialog(this, card, true);
+        cancel.setOnClickListener(v -> d.dismiss());
+        confirm.setOnClickListener(v -> {
+            String key = canonicalBootKey(input.getText().toString());
+            if (key == null) {
+                showKeyError(error, "密钥错误，请联系作者");
+                return;
+            }
+            d.dismiss();
+            startBootUpdate(key);
+        });
+        d.show();
+    }
+
+    private void showKeyError(TextView error, String message) {
+        error.setText(message);
+        error.setVisibility(View.VISIBLE);
+        Ui.toast(this, message);
+    }
+
+    private String canonicalBootKey(String value) {
+        String key = value == null ? "" : value.trim();
+        if (key.length() != 14 || !key.regionMatches(true, 0, "Dozjlc-nb", 0, 9)) return null;
+        key = "Dozjlc-nb" + key.substring(9).toUpperCase(Locale.US);
+        return key.matches("Dozjlc-nb[A-Z0-9]{5}") ? key : null;
+    }
+
+    private String redeemBootKey(String key) {
+        HttpURLConnection connection = null;
+        try {
+            String device = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (device == null) device = "android";
+            URL url = new URL(REDEEM_URL);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(15000);
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            connection.setRequestProperty("User-Agent", "DozjlcTool-Boot");
+            String body = "{\"key\":\"" + key + "\",\"device\":\"" + device.replace("\"", "") + "\"}";
+            try (OutputStream out = connection.getOutputStream()) {
+                out.write(body.getBytes(StandardCharsets.UTF_8));
+            }
+            int code = connection.getResponseCode();
+            InputStream in = code >= 200 && code < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            String text = in == null ? "" : RootShell.readAll(in);
+            if (text.trim().isEmpty()) return "network";
+            JSONObject json = new JSONObject(text);
+            if (json.optBoolean("ok", false)) return null;
+            String error = json.optString("error", "network");
+            if ("invalid".equals(error) || "used".equals(error)) return error;
+            return "network";
+        } catch (Exception e) {
+            return "network";
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void startBootUpdate(String key) {
+        if (busy) {
+            Ui.toast(this, "操作进行中，请稍候");
+            return;
+        }
+        if (!guardIntegrity()) return;
+        busy = true;
+        backupCancelled = false;
+        activeBackupProcess = null;
+        Ui.keepScreenOn(this, true);
+        ProgressPanel panel = showProgress("Boot 更新", "正在核销密钥…");
+        io.execute(() -> {
+            String redeemError = redeemBootKey(key);
+            if (redeemError != null) {
+                main.post(() -> {
+                    panel.dismiss();
+                    busy = false;
+                    Ui.keepScreenOn(this, false);
+                    if ("invalid".equals(redeemError)) {
+                        showError("密钥错误", "密钥错误，请联系作者");
+                    } else if ("used".equals(redeemError)) {
+                        showError("密钥已使用", "这张卡密已经被使用过了。");
+                    } else {
+                        showError("核销失败", "无法连接核销服务器，请检查网络后重试。");
+                    }
+                });
+                return;
+            }
+            main.post(() -> panel.update(0, "密钥验证通过，正在下载 boot 中…", ""));
+            File cache = new File(getCacheDir(), "new-boot.img");
+            if (cache.exists()) cache.delete();
+            main.post(() -> panel.update(0, "正在下载 boot 中…", "0%"));
+            if (!downloadBootImage(cache, panel)) {
+                cache.delete();
+                failBootUpdate(panel, "镜像下载失败", "无法下载或保存 new-boot.img，请检查网络后重试。");
+                return;
+            }
+            if (cache.length() != BOOT_IMAGE_SIZE
+                    || !sha256File(cache).equalsIgnoreCase(BOOT_IMAGE_SHA256)) {
+                cache.delete();
+                failBootUpdate(panel, "镜像校验失败", "下载文件的大小或 SHA-256 与预期不一致，已拒绝写入。");
+                return;
+            }
+            if (!isAndroidBootImage(cache)) {
+                cache.delete();
+                failBootUpdate(panel, "镜像格式错误", "文件不是 Android boot 镜像，已拒绝写入。");
+                return;
+            }
+
+            main.post(() -> panel.update(46, "正在检测当前槽位…", ""));
+            String slot = readSystemSlot();
+            if (!"A".equals(slot) && !"B".equals(slot)) {
+                cache.delete();
+                failBootUpdate(panel, "无法确定当前槽位", "已停止，未修改任何分区。");
+                return;
+            }
+            String suffix = slot.toLowerCase(Locale.US);
+            String target = "/dev/block/by-name/boot_" + suffix;
+            String exists = safeRootRun("test -e " + RootShell.q(target) + " && echo __EXISTS__ || echo __MISSING__");
+            if (!exists.contains("__EXISTS__")) {
+                cache.delete();
+                failBootUpdate(panel, "找不到 boot_" + suffix, "当前槽位对应的 boot 分区不存在，已停止。");
+                return;
+            }
+            long targetSize = parseBlockSize(safeRootRun(
+                    "blockdev --getsize64 " + RootShell.q(target) + " 2>/dev/null"));
+            if (targetSize > 0 && targetSize < BOOT_IMAGE_SIZE) {
+                cache.delete();
+                failBootUpdate(panel, "boot 分区空间不足",
+                        "镜像大小 " + Ui.size(BOOT_IMAGE_SIZE) + "，分区大小 " + Ui.size(targetSize) + "。");
+                return;
+            }
+
+            main.post(() -> panel.update(58, "当前槽位 " + slot + "，准备替换 boot_" + suffix,
+                    "正在确认目标分区"));
+            sleepQuietly(650);
+
+            String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+            String backup = BACKUP_DIR + "/pre_boot_" + suffix + "_" + stamp + ".img";
+            main.post(() -> panel.update(64, "正在备份当前 boot_" + suffix, backup));
+            String backupCmd = "mkdir -p " + RootShell.q(BACKUP_DIR) + "\n"
+                    + "dd if=" + RootShell.q(target) + " of=" + RootShell.q(backup)
+                    + " bs=4M conv=fsync\n"
+                    + "rc=$?\n"
+                    + "sync\n"
+                    + "echo __RC__:$rc\n";
+            if (parseResultCode(safeRootRun(backupCmd)) != 0) {
+                cache.delete();
+                failBootUpdate(panel, "备份当前 boot 失败", "为保护设备，未写入新镜像。");
+                return;
+            }
+            scanFile(backup);
+
+            main.post(() -> panel.update(78, "正在替换 boot_" + suffix, "请勿断电或退出"));
+            String flashCmd = "dd if=" + RootShell.q(cache.getAbsolutePath())
+                    + " of=" + RootShell.q(target) + " bs=4M conv=fsync\n"
+                    + "rc=$?\n"
+                    + "sync\n"
+                    + "echo __RC__:$rc\n";
+            if (parseResultCode(safeRootRun(flashCmd)) != 0) {
+                cache.delete();
+                failBootUpdate(panel, "写入 boot 失败",
+                        "原 boot 已备份到：\n" + backup + "\n\n请使用 fastboot 或恢复模式刷回。");
+                return;
+            }
+
+            main.post(() -> panel.update(92, "正在校验写入结果", target));
+            String verify = safeRootRun("dd if=" + RootShell.q(target)
+                    + " bs=4M 2>/dev/null | sha256sum");
+            if (!verify.toLowerCase(Locale.US).contains(BOOT_IMAGE_SHA256)) {
+                cache.delete();
+                failBootUpdate(panel, "写入校验失败",
+                        "读回内容与镜像不一致。原 boot 已备份到：\n" + backup
+                                + "\n\n请勿重启，使用 fastboot 或恢复模式刷回。");
+                return;
+            }
+            cache.delete();
+            main.post(() -> {
+                panel.dismiss();
+                showRebootCountdown(suffix);
+            });
+        });
+    }
+
+    private void sleepQuietly(long millis) {
+        try { Thread.sleep(millis); } catch (InterruptedException ignored) {}
+    }
+
+    private void showRebootCountdown(String suffix) {
+        LinearLayout card = dialogCard();
+        TextView title = Ui.text(this, "替换完成", 22f, Ui.TEXT, true);
+        card.addView(title);
+        TextView body = Ui.text(this, "boot_" + suffix + " 已写入并校验通过。",
+                11.5f, Ui.TEXT_DIM, false);
+        addTop(card, body, 7);
+        TextView seconds = Ui.text(this, "10", 48f, Ui.ACCENT, true);
+        seconds.setGravity(Gravity.CENTER);
+        addTop(card, seconds, 10);
+        TextView hint = Ui.text(this, "秒后自动重启", 11f, Ui.TEXT_DIM, false);
+        hint.setGravity(Gravity.CENTER);
+        addTop(card, hint, 0);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        TextView cancel = Ui.button(this, "取消", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
+        TextView reboot = Ui.button(this, "立即重启", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(0, WRAP, 1.4f);
+        rLp.leftMargin = Ui.dp(this, 9);
+        buttons.addView(cancel, cLp);
+        buttons.addView(reboot, rLp);
+        addTop(card, buttons, 16);
+
+        Dialog d = Ui.dialog(this, card, false);
+        d.setCanceledOnTouchOutside(false);
+        final int[] left = {10};
+        final Runnable[] tick = new Runnable[1];
+        tick[0] = () -> {
+            if (isFinishing() || isDestroyed() || !d.isShowing()) return;
+            if (left[0] <= 0) {
+                d.dismiss();
+                rebootNow();
+                return;
+            }
+            seconds.setText(String.valueOf(left[0]));
+            left[0]--;
+            main.postDelayed(tick[0], 1000);
+        };
+        cancel.setOnClickListener(v -> {
+            main.removeCallbacks(tick[0]);
+            d.dismiss();
+            busy = false;
+            Ui.keepScreenOn(this, false);
+            Ui.toast(this, "已取消自动重启，请手动重启手机");
+        });
+        reboot.setOnClickListener(v -> {
+            main.removeCallbacks(tick[0]);
+            d.dismiss();
+            rebootNow();
+        });
+        d.setOnCancelListener(dialog -> {
+            main.removeCallbacks(tick[0]);
+            busy = false;
+            Ui.keepScreenOn(this, false);
+        });
+        d.show();
+        main.postDelayed(tick[0], 1000);
+    }
+
+    private void rebootNow() {
+        try {
+            RootShell.run("reboot");
+        } catch (Exception e) {
+            busy = false;
+            Ui.keepScreenOn(this, false);
+            Ui.toast(this, "自动重启失败，请手动重启手机");
+        }
+    }
+
+    private boolean isAndroidBootImage(File file) {
+        try (InputStream in = new FileInputStream(file)) {
+            byte[] magic = new byte[8];
+            if (in.read(magic) != 8) return false;
+            return "ANDROID!".equals(new String(magic, StandardCharsets.US_ASCII));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean downloadBootImage(File file, ProgressPanel panel) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(BOOT_IMAGE_URL);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "DozjlcTool-Boot");
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) return false;
+            long total = connection.getContentLengthLong();
+            try (InputStream in = connection.getInputStream();
+                 FileOutputStream out = new FileOutputStream(file)) {
+                byte[] buf = new byte[64 * 1024];
+                long done = 0;
+                int n;
+                long last = 0;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    long now = System.currentTimeMillis();
+                    if (now - last > 300) {
+                        last = now;
+                        int pct = total > 0
+                                ? (int) Math.min(40, done * 40 / total)
+                                : (int) Math.min(40, done * 40 / BOOT_IMAGE_SIZE);
+                        long finalDone = done;
+                        main.post(() -> panel.update(pct, "正在下载 boot 中…",
+                                Ui.size(finalDone) + (total > 0 ? " / " + Ui.size(total) : "")));
+                    }
+                }
+            }
+            return file.length() == BOOT_IMAGE_SIZE;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private String safeRootRun(String command) {
+        try {
+            RootShell.Result result = RootShell.run(command);
+            return result.output == null ? "" : result.output;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private int parseResultCode(String output) {
+        Matcher m = Pattern.compile("__RC__:(\\d+)").matcher(output);
+        return m.find() ? Integer.parseInt(m.group(1)) : -1;
+    }
+
+    private long parseBlockSize(String output) {
+        Matcher m = Pattern.compile("(\\d+)").matcher(output);
+        return m.find() ? Long.parseLong(m.group(1)) : -1;
+    }
+
+    private void failBootUpdate(ProgressPanel panel, String title, String message) {
+        main.post(() -> {
+            panel.dismiss();
+            busy = false;
+            Ui.keepScreenOn(this, false);
+            showError(title, message);
+        });
+    }
+
+    private void checkForUpdates(boolean manual) {
+        if (manual && busy) {
+            Ui.toast(this, "操作进行中，请稍候");
+            return;
+        }
+        if (!manual) {
+            long last = prefs().getLong(KEY_LAST_UPDATE_CHECK, 0L);
+            if (System.currentTimeMillis() - last < 24L * 60 * 60 * 1000) return;
+        }
+        prefs().edit().putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis()).apply();
+        if (manual) Ui.toast(this, "正在检查更新…");
+        io.execute(() -> {
+            UpdateInfo info = fetchUpdateInfo();
+            int current = currentVersionCode();
+            main.post(() -> {
+                if (info == null) {
+                    if (manual) showError("检查更新失败", "无法连接更新服务器，请检查网络后重试。");
+                    return;
+                }
+                if (info.versionCode > current) {
+                    showUpdateDialog(info);
+                } else if (manual) {
+                    Ui.toast(this, "已是最新版本");
+                }
+            });
+        });
+    }
+
+    private int currentVersionCode() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private UpdateInfo fetchUpdateInfo() {
+        String[] urls = {UPDATE_MANIFEST_CDN, UPDATE_MANIFEST_RAW};
+        for (String url : urls) {
+            try {
+                String body = httpGet(url);
+                if (body == null || body.isEmpty()) continue;
+                JSONObject json = new JSONObject(body);
+                int code = json.optInt("versionCode", 0);
+                String name = json.optString("versionName", "").trim();
+                String apk = json.optString("url", "").trim();
+                String sha = json.optString("sha256", "").trim();
+                String notes = json.optString("notes", "").trim();
+                if (code <= 0 || name.isEmpty() || !apk.startsWith("https://")
+                        || !apk.toLowerCase(Locale.US).contains(".apk")
+                        || !sha.matches("[0-9a-fA-F]{64}")) {
+                    continue;
+                }
+                return new UpdateInfo(code, name, apk, sha, notes);
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private String httpGet(String address) {
+        HttpURLConnection connection = null;
+        try {
+            URL url = new URL(address);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("User-Agent", "DozjlcTool-Update");
+            int code = connection.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            try (InputStream in = connection.getInputStream();
+                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) != -1 && out.size() < 64 * 1024) {
+                    out.write(buf, 0, Math.min(n, 64 * 1024 - out.size()));
+                }
+                return out.toString("UTF-8");
+            }
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (connection != null) connection.disconnect();
+        }
+    }
+
+    private void showUpdateDialog(UpdateInfo info) {
+        if (isFinishing() || isDestroyed()) return;
+        CappedScrollView sv = new CappedScrollView(this, 0.88f);
+        LinearLayout card = dialogCard();
+        sv.addView(card, new ScrollView.LayoutParams(MATCH, WRAP));
+        addTop(card, statusBadge("↑", Ui.ACCENT, Ui.CARD_2, Ui.STROKE), 0);
+        TextView title = Ui.text(this, "发现新版本 " + info.versionName, 22f, Ui.TEXT, true);
+        addTop(card, title, 14);
+        TextView body = Ui.text(this, info.notes.isEmpty() ? "本次更新包含功能改进与修复。" : info.notes,
+                12f, Ui.TEXT_DIM, false);
+        body.setLineSpacing(Ui.dp(this, 2), 1.1f);
+        addTop(card, body, 9);
+        TextView version = Ui.text(this, "当前版本 " + currentVersionCode()
+                + "  →  新版本 " + info.versionCode, 10.5f, Ui.TEXT_FAINT, false);
+        addTop(card, version, 10);
+        TextView note = Ui.text(this,
+                "下载完成后会校验 SHA-256，并打开系统安装器；更新包必须为同一签名。",
+                10f, Ui.TEXT_FAINT, false);
+        note.setLineSpacing(Ui.dp(this, 2), 1.05f);
+        addTop(card, note, 12);
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        TextView later = Ui.button(this, "稍后", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
+        TextView update = Ui.button(this, "下载更新", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        LinearLayout.LayoutParams lLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+        LinearLayout.LayoutParams uLp = new LinearLayout.LayoutParams(0, WRAP, 1.35f);
+        uLp.leftMargin = Ui.dp(this, 9);
+        buttons.addView(later, lLp);
+        buttons.addView(update, uLp);
+        addTop(card, buttons, 18);
+        Dialog d = Ui.dialog(this, sv, true);
+        later.setOnClickListener(v -> d.dismiss());
+        update.setOnClickListener(v -> {
+            d.dismiss();
+            startUpdateDownload(info);
+        });
+        d.show();
+    }
+
+    private void startUpdateDownload(UpdateInfo info) {
+        try {
+            DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            if (dm == null) {
+                showError("无法下载", "系统下载服务不可用。");
+                return;
+            }
+            String safeVersion = info.versionName.replaceAll("[^A-Za-z0-9._-]", "_");
+            String fileName = "Dozjlc-tool-" + safeVersion + "-" + System.currentTimeMillis() + ".apk";
+            DownloadManager.Request req = new DownloadManager.Request(Uri.parse(info.url));
+            req.setMimeType(APK_MIME);
+            req.setTitle("Dozjlc tool " + info.versionName);
+            req.setDescription("正在下载更新");
+            req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+            req.setAllowedOverMetered(true);
+            req.setAllowedOverRoaming(false);
+            long id = dm.enqueue(req);
+            ProgressPanel panel = showProgress("正在下载更新", "已开始下载 " + info.versionName);
+            io.execute(() -> {
+                long start = System.currentTimeMillis();
+                boolean success = false;
+                String error = null;
+                while (System.currentTimeMillis() - start < 15L * 60 * 1000) {
+                    try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
+                        if (c != null && c.moveToFirst()) {
+                            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                            long done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                            long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                            int pct = total > 0 ? (int) Math.min(99, done * 100 / total) : -1;
+                            main.post(() -> panel.update(pct, "正在下载更新",
+                                    Ui.size(done) + (total > 0 ? " / " + Ui.size(total) : "")));
+                            if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                success = true;
+                                break;
+                            }
+                            if (status == DownloadManager.STATUS_FAILED) {
+                                error = "下载失败，请稍后重试。";
+                                break;
+                            }
+                        }
+                    } catch (Exception e) {
+                        error = e.getMessage();
+                        break;
+                    }
+                    try { Thread.sleep(600); } catch (InterruptedException e) { break; }
+                }
+                if (!success) {
+                    dm.remove(id);
+                    final String reason = error == null ? "下载超时，请稍后重试。" : error;
+                    main.post(() -> {
+                        panel.dismiss();
+                        showError("更新下载失败", reason);
+                    });
+                    return;
+                }
+                Uri uri;
+                try {
+                    uri = dm.getUriForDownloadedFile(id);
+                } catch (Exception e) {
+                    uri = null;
+                }
+                if (uri == null) {
+                    main.post(() -> {
+                        panel.dismiss();
+                        showError("更新下载失败", "无法获取下载文件。");
+                    });
+                    return;
+                }
+                boolean hashOk = verifyApkHash(uri, info.sha256);
+                final Uri finalUri = uri;
+                main.post(() -> {
+                    panel.dismiss();
+                    if (!hashOk) {
+                        try { dm.remove(id); } catch (Exception ignored) {}
+                        showError("更新包校验失败", "下载文件的 SHA-256 与服务器不一致，已拒绝安装。");
+                        return;
+                    }
+                    installUpdate(finalUri);
+                });
+            });
+        } catch (Exception e) {
+            showError("无法下载更新", e.getMessage() == null ? "请稍后重试。" : e.getMessage());
+        }
+    }
+
+    private boolean verifyApkHash(Uri uri, String expected) {
+        try (InputStream in = getContentResolver().openInputStream(uri)) {
+            if (in == null) return false;
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) != -1) digest.update(buf, 0, n);
+            byte[] hash = digest.digest();
+            StringBuilder sb = new StringBuilder(hash.length * 2);
+            for (byte b : hash) sb.append(String.format(Locale.US, "%02x", b & 0xFF));
+            return expected.equalsIgnoreCase(sb.toString());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void installUpdate(Uri uri) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            pendingInstallUri = uri;
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                Ui.toast(this, "请允许安装未知应用，返回后继续");
+            } catch (Exception e) {
+                Ui.toast(this, "请到系统设置中允许本应用安装未知应用");
+            }
+            return;
+        }
+        launchInstaller(uri);
+    }
+
+    private void launchInstaller(Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, APK_MIME);
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Exception e) {
+            showError("无法打开安装器", "请到 Download 目录手动安装下载的 APK。");
+        }
+    }
+
     private boolean guardIntegrity() {
         if (Integrity.verify(this)) return true;
         showError("完整性校验失败",
@@ -1014,9 +1979,131 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void applyDeviceIdentity() {
+        if (deviceHeader != null) {
+            String codes = modelCode;
+            if (!deviceCode.isEmpty() && !deviceCode.equals(modelCode)) {
+                codes = codes.isEmpty() ? deviceCode : codes + "  ·  " + deviceCode;
+            }
+            deviceHeader.setText(codes.isEmpty() ? "设备代号未知" : codes);
+        }
+        if (softwareHeader != null) {
+            String software = softwareVersion;
+            if (software.isEmpty()) software = Build.DISPLAY == null ? "" : Build.DISPLAY;
+            softwareHeader.setText(software.isEmpty() ? "读取中…" : software);
+        }
+        if (heroModel != null && !marketModel.isEmpty()) {
+            heroModel.setText(marketModel);
+        }
+    }
+
+    private void loadDeviceIdentity() {
+        if (identityRequested) return;
+        identityRequested = true;
+        io.execute(() -> {
+            Map<String, String> props = readAllProps();
+            String model = resolveMarketModel(props);
+            String code = firstNonEmpty(props, "ro.product.model",
+                    Build.MODEL == null ? "" : Build.MODEL);
+            String device = firstNonEmpty(props, "ro.product.device",
+                    Build.DEVICE == null ? "" : Build.DEVICE);
+            String software = resolveSoftwareVersion(props);
+            main.post(() -> {
+                if (!model.isEmpty()) marketModel = model;
+                if (!code.isEmpty()) modelCode = code;
+                if (!device.isEmpty()) deviceCode = device;
+                if (!software.isEmpty()) softwareVersion = software;
+                applyDeviceIdentity();
+            });
+        });
+    }
+
+    private Map<String, String> readAllProps() {
+        Map<String, String> props = new HashMap<>();
+        try {
+            Process p = new ProcessBuilder("getprop").redirectErrorStream(true).start();
+            String all = RootShell.readText(p.getInputStream(), 300000);
+            p.waitFor();
+            for (String line : all.split("\n")) {
+                if (!line.startsWith("[")) continue;
+                int split = line.indexOf("]: [");
+                int end = line.lastIndexOf(']');
+                if (split > 1 && end > split + 4) {
+                    String key = line.substring(1, split);
+                    String value = line.substring(split + 4, end);
+                    if (!value.isEmpty()) props.put(key, value);
+                }
+            }
+        } catch (Exception ignored) {}
+        return props;
+    }
+
+    private String resolveMarketModel(Map<String, String> props) {
+        String model = Build.MODEL == null ? "" : Build.MODEL.trim();
+        if ("V2417A".equalsIgnoreCase(model)) return "iQOO Z9 Turbo+";
+
+        String market = firstNonEmpty(props,
+                "ro.product.marketname",
+                "ro.product.odm.marketname",
+                "ro.product.vendor.marketname",
+                "ro.vivo.market.name",
+                "ro.vivo.marketname",
+                "ro.config.marketing_name",
+                "ro.oppo.market.name",
+                "ro.product.oplus.market.name");
+        if (!market.isEmpty() && !looksLikeCode(market)
+                && (model.isEmpty() || !market.contains(model))) {
+            return market;
+        }
+        if (!market.isEmpty() && !looksLikeCode(market)) return market;
+        String brand = firstNonEmpty(props, "ro.product.brand", "ro.product.manufacturer");
+        if (!brand.isEmpty()) return brand + " " + model;
+        return model;
+    }
+
+    private String resolveSoftwareVersion(Map<String, String> props) {
+        String version = firstNonEmpty(props,
+                "ro.build.display.id",
+                "ro.build.version.incremental",
+                "ro.build.id");
+        if (version.isEmpty()) {
+            version = Build.DISPLAY == null ? "" : Build.DISPLAY;
+        }
+        return version;
+    }
+
+    private String firstNonEmpty(Map<String, String> props, String... keys) {
+        for (String key : keys) {
+            String value = props.get(key);
+            if (value != null && !value.trim().isEmpty()) return value.trim();
+        }
+        return "";
+    }
+
+    private boolean looksLikeCode(String value) {
+        String v = value.trim();
+        if (v.isEmpty() || v.contains(" ")) return false;
+        return v.matches("[A-Za-z0-9._-]+") && v.length() <= 16;
+    }
+
+    private void updateStorageInfo() {
+        try {
+            StatFs stat = new StatFs(Environment.getDataDirectory().getAbsolutePath());
+            long total = stat.getTotalBytes();
+            long free = stat.getAvailableBytes();
+            long used = Math.max(0, total - free);
+            heroTotal.setText(Ui.size(total));
+            heroStorageMeta.setText("可用 " + Ui.size(free) + "  ·  已用 " + Ui.size(used));
+        } catch (Exception e) {
+            heroTotal.setText("—");
+            heroStorageMeta.setText("无法读取手机存储");
+        }
+    }
+
     private void loadPartitions() {
         if (busy) return;
         if (!guardIntegrity()) return;
+        loadDeviceIdentity();
         busy = true;
         rootGranted = false;
         setRootChip("Root 检测中", Ui.TEXT_DIM);
@@ -1028,7 +2115,7 @@ public class MainActivity extends Activity {
         heroModel.setText("正在读取设备信息");
         heroMeta.setText("/dev/block/by-name");
         heroCount.setText("—");
-        heroTotal.setText("—");
+        updateStorageInfo();
         listContainer.removeAllViews();
         showLoadingCard();
 
@@ -1041,6 +2128,7 @@ public class MainActivity extends Activity {
             String slotText = "";
             String suffix = "";
             String slotProp = "";
+            String deviceCodeParsed = "";
             String error = null;
             String raw = "";
             try {
@@ -1072,10 +2160,8 @@ public class MainActivity extends Activity {
                             model = parts[1].trim();
                             version = parts[2].trim();
                             String device = parts[3].trim();
+                            deviceCodeParsed = device;
                             if (model.isEmpty()) model = device;
-                            if (!device.isEmpty() && !device.equals(model)) {
-                                model = model + "  ·  " + device;
-                            }
                         }
                     }
                 }
@@ -1113,6 +2199,7 @@ public class MainActivity extends Activity {
             final String errorF = error;
             final String rawF = raw;
             final String slotF = slotText;
+            final String deviceCodeF = deviceCodeParsed;
             main.post(() -> {
                 busy = false;
                 rootGranted = root;
@@ -1134,14 +2221,16 @@ public class MainActivity extends Activity {
                     setSlotChip(currentSlotText.isEmpty() ? "—" : currentSlotText,
                             isKnownSlot(currentSlotText));
                     setRootChip("Root 已授权", Ui.SUCCESS);
-                    statusHint.setText((deviceModel.isEmpty() ? "设备" : deviceModel)
-                            + (androidVersion.isEmpty() ? "" : "  ·  Android " + androidVersion));
-                    heroModel.setText(modelF.isEmpty() ? "已连接设备" : modelF);
+                    statusHint.setText("分区表已读取");
+                    if (!modelF.isEmpty()) modelCode = modelF;
+                    if (!deviceCodeF.isEmpty()) deviceCode = deviceCodeF;
+                    if (marketModel.isEmpty() && !modelF.isEmpty()) {
+                        marketModel = "V2417A".equalsIgnoreCase(modelF) ? "iQOO Z9 Turbo+" : modelF;
+                    }
+                    applyDeviceIdentity();
                     heroMeta.setText("/dev/block/by-name  ·  " + result.size() + " 个块设备");
                     heroCount.setText(String.valueOf(result.size()));
-                    long total = 0;
-                    for (Partition p : result) if (p.size > 0) total += p.size;
-                    heroTotal.setText(Ui.size(total));
+                    updateStorageInfo();
                     renderFiltered();
                 }
             });
@@ -1259,11 +2348,11 @@ public class MainActivity extends Activity {
         heroModel.setText("等待 Root 授权");
         heroMeta.setText("需要超级用户权限才能读取块设备");
         heroCount.setText("—");
-        heroTotal.setText("—");
+        updateStorageInfo();
         countBadge.setText("0 个");
         listContainer.removeAllViews();
         listContainer.addView(infoCard("!", "需要 Root 权限",
-                "请打开 Magisk / KernelSU / APatch，在超级用户列表中允许「分区镜像」。部分设备还需要先开启 Root 或安装授权管理器。\n\n" + message,
+                "请打开 Magisk / KernelSU / APatch，在超级用户列表中允许「" + Author.appName() + "」。部分设备还需要先开启 Root 或安装授权管理器。\n\n" + message,
                 "重新检测", v -> loadPartitions(), false));
     }
 
@@ -1272,10 +2361,10 @@ public class MainActivity extends Activity {
         setSlotChip(currentSlotText == null || currentSlotText.isEmpty() ? "—" : currentSlotText,
                 isKnownSlot(currentSlotText));
         statusHint.setText("已获得 Root，但分区表读取失败");
-        heroModel.setText(deviceModel.isEmpty() ? "已获得 Root" : deviceModel);
+        heroModel.setText(marketModel.isEmpty() ? "已获得 Root" : marketModel);
         heroMeta.setText("分区表读取失败");
         heroCount.setText("0");
-        heroTotal.setText("—");
+        updateStorageInfo();
         countBadge.setText("0 个");
         listContainer.removeAllViews();
         String detail = message;
@@ -1649,8 +2738,11 @@ public class MainActivity extends Activity {
         if (busy) return;
         if (!guardIntegrity()) return;
         busy = true;
+        backupCancelled = false;
+        activeBackupProcess = null;
         Ui.keepScreenOn(this, true);
         ProgressPanel panel = showProgress("正在备份", "正在读取 " + p.name + "…");
+        panel.enableCancel(() -> cancelBackup(panel));
         io.execute(() -> {
             BackupOutcome outcome = backupToFile(p, "", (done, total) -> {
                 int percent = total > 0 ? (int) Math.min(100, done * 100 / total) : -1;
@@ -1664,6 +2756,8 @@ public class MainActivity extends Activity {
                 if (outcome.ok) {
                     scanFile(outcome.path);
                     showBackupResult(p, outcome);
+                } else if (isCancelled(outcome.message)) {
+                    Ui.toast(this, BACKUP_CANCELLED_MESSAGE);
                 } else {
                     showError("备份失败", outcome.message);
                 }
@@ -1686,16 +2780,19 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         TextView copy = Ui.button(this, "复制路径", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
-        TextView done = Ui.button(this, "完成", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        TextView open = Ui.button(this, "打开文件夹", Ui.CARD_2, Ui.TEXT, Ui.STROKE);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(0, WRAP, 1.3f);
-        dLp.leftMargin = Ui.dp(this, 9);
+        LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(0, WRAP, 1.2f);
+        oLp.leftMargin = Ui.dp(this, 9);
         buttons.addView(copy, cLp);
-        buttons.addView(done, dLp);
+        buttons.addView(open, oLp);
         addTop(card, buttons, 18);
+        TextView done = Ui.button(this, "完成", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        addTop(card, done, 9);
 
         Dialog d = Ui.dialog(this, sv, true);
         copy.setOnClickListener(v -> Ui.copy(this, "backup path", outcome.path));
+        open.setOnClickListener(v -> openBackupFolder());
         done.setOnClickListener(v -> d.dismiss());
         d.show();
     }
@@ -1710,52 +2807,116 @@ public class MainActivity extends Activity {
     }
 
     private BackupOutcome backupToFile(Partition p, String prefix, ByteProgress callback) {
+        if (backupCancelled) return new BackupOutcome(false, "", BACKUP_CANCELLED_MESSAGE, 0);
+        long free = availableBytes();
+        if (free >= 0 && p.size > 0 && p.size + BACKUP_SAFETY > free) {
+            return new BackupOutcome(false, "", "可用空间不足：备份需要约 "
+                    + Ui.size(p.size + BACKUP_SAFETY) + "，当前可用 " + Ui.size(free) + "。", 0);
+        }
         String stamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
         String safe = p.name.replaceAll("[^A-Za-z0-9._-]", "_");
         String out = BACKUP_DIR + "/" + prefix + safe + "_" + stamp + ".img";
         String part = out + ".part";
-        String cmd = "mkdir -p " + RootShell.q(BACKUP_DIR) + "\n"
-                + "rm -f " + RootShell.q(out) + " " + RootShell.q(part) + "\n"
-                + "donefile=/data/local/tmp/.pstudio_$$_ddrc\n"
-                + "rm -f \"$donefile\"\n"
-                + "( dd if=" + RootShell.q(p.path) + " of=" + RootShell.q(part)
-                + " bs=4M conv=fsync 2>&1; echo $? > \"$donefile\" ) &\n"
-                + "pid=$!\n"
-                + "while [ ! -f \"$donefile\" ]; do\n"
-                + "  sz=$(stat -c %s " + RootShell.q(part) + " 2>/dev/null)\n"
-                + "  [ -n \"$sz\" ] && echo \"__PROG__:$sz\"\n"
-                + "  sleep 0.5\n"
-                + "done\n"
-                + "wait \"$pid\"\n"
-                + "rc=$(cat \"$donefile\" 2>/dev/null)\n"
-                + "rm -f \"$donefile\"\n"
-                + "[ -n \"$rc\" ] || rc=1\n"
-                + "if [ $rc -ne 0 ]; then rm -f " + RootShell.q(part) + "; echo __FAIL__:$rc; exit $rc; fi\n"
-                + "sync\n"
-                + "mv -f " + RootShell.q(part) + " " + RootShell.q(out) + " || { rm -f " + RootShell.q(part) + "; echo __MOVE_FAIL__; exit 1; }\n"
-                + "echo __SIZE__:$(stat -c %s " + RootShell.q(out) + ")\n";
+        Process process = null;
         try {
-            RootShell.Result result = RootShell.runWithProgress(cmd, p.size,
-                    (done, total) -> { if (callback != null) callback.onProgress(done, total); });
-            Matcher matcher = Pattern.compile("__SIZE__:(\\d+)").matcher(result.output);
-            if (result.exit != 0 || !matcher.find()) {
-                String reason = Ui.oneLine(result.output, 320);
-                if (reason.isEmpty()) reason = "退出码 " + result.exit;
-                return new BackupOutcome(false, out, "无法读取分区或写入存储。\n" + reason, 0);
+            RootShell.run("mkdir -p " + RootShell.q(BACKUP_DIR)
+                    + "\nrm -f " + RootShell.q(out) + " " + RootShell.q(part));
+            process = RootShell.startBinary("exec dd if=" + RootShell.q(p.path)
+                    + " of=" + RootShell.q(part) + " bs=4M conv=fsync");
+            activeBackupProcess = process;
+            long lastSize = -1;
+            long lastTime = 0;
+            while (process.isAlive()) {
+                if (backupCancelled) {
+                    try { process.destroy(); } catch (Exception ignored) {}
+                    break;
+                }
+                long size = parseBlockSize(safeRootRun(
+                        "stat -c %s " + RootShell.q(part) + " 2>/dev/null"));
+                if (size >= 0 && callback != null) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastTime > 300 || size != lastSize) {
+                        lastTime = now;
+                        lastSize = size;
+                        callback.onProgress(size, p.size);
+                    }
+                }
+                Thread.sleep(400);
             }
-            long size;
-            try { size = Long.parseLong(matcher.group(1)); } catch (Exception e) { size = 0; }
+            if (backupCancelled) {
+                try { process.destroy(); } catch (Exception ignored) {}
+                activeBackupProcess = null;
+                cleanupCancelledBackup(out, part);
+                return new BackupOutcome(false, "", BACKUP_CANCELLED_MESSAGE, 0);
+            }
+            int code = process.waitFor();
+            activeBackupProcess = null;
+            if (code != 0) {
+                cleanupCancelledBackup(out, part);
+                return new BackupOutcome(false, out, "读取分区失败（dd 退出码 " + code + "）。", 0);
+            }
+            long size = parseBlockSize(safeRootRun(
+                    "stat -c %s " + RootShell.q(part) + " 2>/dev/null"));
             if (size <= 0) {
+                cleanupCancelledBackup(out, part);
                 return new BackupOutcome(false, out, "备份文件为空，请检查存储空间。", 0);
             }
             if (p.size > 0 && size != p.size) {
+                cleanupCancelledBackup(out, part);
                 return new BackupOutcome(false, out,
                         "备份大小与分区不一致（" + Ui.size(size) + " / " + Ui.size(p.size) + "）。", size);
             }
+            String move = "sync\nmv -f " + RootShell.q(part) + " " + RootShell.q(out)
+                    + " || { rm -f " + RootShell.q(part) + "; echo __MOVE_FAIL__; exit 1; }\n"
+                    + "chmod 644 " + RootShell.q(out) + "\n"
+                    + "echo __SIZE__:$(stat -c %s " + RootShell.q(out) + ")\n";
+            RootShell.Result result = RootShell.run(move);
+            Matcher matcher = Pattern.compile("__SIZE__:(\\d+)").matcher(result.output);
+            if (result.exit != 0 || !matcher.find()) {
+                cleanupCancelledBackup(out, part);
+                return new BackupOutcome(false, out, "无法保存备份文件。", 0);
+            }
+            try { size = Long.parseLong(matcher.group(1)); } catch (Exception ignored) {}
             return new BackupOutcome(true, out, "", size);
         } catch (Exception e) {
+            activeBackupProcess = null;
+            cleanupCancelledBackup(out, part);
+            if (backupCancelled) return new BackupOutcome(false, "", BACKUP_CANCELLED_MESSAGE, 0);
             return new BackupOutcome(false, out, friendlyError(e), 0);
+        } finally {
+            activeBackupProcess = null;
+            if (process != null) try { process.destroy(); } catch (Exception ignored) {}
         }
+    }
+
+    private void cancelBackup(ProgressPanel panel) {
+        if (!busy) return;
+        backupCancelled = true;
+        if (panel != null) panel.setCancelPending();
+        Process process = activeBackupProcess;
+        if (process != null) {
+            try { process.destroy(); } catch (Exception ignored) {}
+        }
+        Ui.toast(this, "正在取消备份…");
+    }
+
+    private void cleanupCancelledBackup(String out, String part) {
+        try {
+            RootShell.run("pkill -9 -f " + RootShell.q("of=" + part) + " 2>/dev/null || true");
+        } catch (Exception ignored) {}
+        try {
+            RootShell.run("rm -f " + RootShell.q(part) + " " + RootShell.q(out));
+        } catch (Exception ignored) {}
+    }
+
+    private void cleanupStaleParts() {
+        try {
+            RootShell.run("rm -f " + RootShell.q(BACKUP_DIR) + "/*.part");
+        } catch (Exception ignored) {}
+    }
+
+    private boolean isCancelled(String message) {
+        return message != null && message.startsWith("已取消备份");
     }
 
     private void openBundleBackup() {
@@ -1835,29 +2996,30 @@ public class MainActivity extends Activity {
         buttons.addView(start, sLp);
         addTop(card, buttons, 16);
 
-        final boolean canStart = free < 0 || free >= MIN_FREE_FOR_BUNDLE;
-        if (!canStart) {
-            start.setEnabled(false);
-            start.setAlpha(0.5f);
-        }
-
+        final boolean[] canStart = {false};
         Runnable refresh = () -> {
             boolean includeData = dataBox.isChecked();
             List<Partition> selected = bundleSelection(includeData);
             long total = 0;
             for (Partition p : selected) if (p.size > 0) total += p.size;
+            long required = total + BACKUP_SAFETY;
+            boolean enough = free < 0 || free >= required;
+            canStart[0] = enough && !selected.isEmpty();
+            start.setEnabled(canStart[0]);
+            start.setAlpha(canStart[0] ? 1f : 0.5f);
             countValue.setText(selected.size() + " 个");
             totalValue.setText(Ui.size(total));
             dataHint.setText(includeData
-                    ? "已包含数据分区：userdata、cache、metadata，ZIP 可能非常大。"
-                    : "默认排除 userdata、cache、metadata，避免 ZIP 过大。");
+                    ? "已包含数据分区：userdata、cache、metadata、super，ZIP 可能非常大。"
+                    : "默认排除 userdata、cache、metadata、super，避免 ZIP 过大。");
             dataHint.setTextColor(includeData ? Ui.AMBER : Ui.TEXT_FAINT);
-            if (!canStart) {
+            if (!enough) {
                 spaceWarn.setVisibility(View.VISIBLE);
-                spaceWarn.setText("可用空间不足，无法创建备份文件。请先清理存储空间。");
-            } else if (free > 0 && total > free) {
+                spaceWarn.setText("空间不足：预计需要约 " + Ui.size(required)
+                        + "，当前可用 " + Ui.size(free) + "。");
+            } else if (selected.isEmpty()) {
                 spaceWarn.setVisibility(View.VISIBLE);
-                spaceWarn.setText("可用空间少于原始分区大小。ZIP 通常会压缩变小，但仍可能中途空间不足。");
+                spaceWarn.setText("没有可备份的分区。");
             } else {
                 spaceWarn.setVisibility(View.GONE);
             }
@@ -1869,7 +3031,7 @@ public class MainActivity extends Activity {
         close.setOnClickListener(v -> d.dismiss());
         cancel.setOnClickListener(v -> d.dismiss());
         start.setOnClickListener(v -> {
-            if (!canStart) {
+            if (!canStart[0]) {
                 Ui.toast(this, "存储空间不足");
                 return;
             }
@@ -1965,7 +3127,7 @@ public class MainActivity extends Activity {
         spaceWarn.setLineSpacing(Ui.dp(this, 2), 1.05f);
         addTop(card, spaceWarn, 8);
         TextView note = Ui.text(this,
-                "默认不勾选 userdata / cache / metadata。数据分区可能非常大，请确认剩余空间。",
+                "默认不勾选 userdata / cache / metadata / super。大分区可能非常大，请确认剩余空间。",
                 10f, Ui.TEXT_FAINT, false);
         note.setLineSpacing(Ui.dp(this, 2), 1.05f);
         addTop(card, note, 6);
@@ -1981,7 +3143,7 @@ public class MainActivity extends Activity {
         buttons.addView(start, sLp);
         addTop(card, buttons, 14);
 
-        final boolean canCreate = free < 0 || free >= MIN_FREE_FOR_BUNDLE;
+        final boolean[] canCreate = {false};
         final Runnable refresh = () -> {
             int count = 0;
             long total = 0;
@@ -1991,15 +3153,19 @@ public class MainActivity extends Activity {
                     total += all.get(i).size;
                 }
             }
+            long required = total + BACKUP_SAFETY;
+            boolean enough = free < 0 || free >= required;
+            canCreate[0] = enough && count > 0;
             summary.setText("已选 " + count + " 个 · " + Ui.size(total));
-            start.setEnabled(count > 0 && canCreate);
-            start.setAlpha(count > 0 && canCreate ? 1f : 0.5f);
-            if (!canCreate) {
+            start.setEnabled(canCreate[0]);
+            start.setAlpha(canCreate[0] ? 1f : 0.5f);
+            if (!enough) {
                 spaceWarn.setVisibility(View.VISIBLE);
-                spaceWarn.setText("可用空间不足，无法创建备份文件。请先清理存储空间。");
-            } else if (free > 0 && total > free) {
+                spaceWarn.setText("空间不足：预计需要约 " + Ui.size(required)
+                        + "，当前可用 " + Ui.size(free) + "。");
+            } else if (count == 0) {
                 spaceWarn.setVisibility(View.VISIBLE);
-                spaceWarn.setText("原始大小超过可用空间。ZIP 通常会压缩变小，但仍可能中途失败。");
+                spaceWarn.setText("请至少选择一个分区。");
             } else {
                 spaceWarn.setVisibility(View.GONE);
             }
@@ -2035,7 +3201,7 @@ public class MainActivity extends Activity {
                 Ui.toast(this, "请至少选择一个分区");
                 return;
             }
-            if (!canCreate) {
+            if (!canCreate[0]) {
                 Ui.toast(this, "存储空间不足");
                 return;
             }
@@ -2085,7 +3251,9 @@ public class MainActivity extends Activity {
         String n = name == null ? "" : name.toLowerCase(Locale.US);
         return n.equals("userdata") || n.startsWith("userdata")
                 || n.equals("cache") || n.startsWith("cache")
-                || n.equals("metadata") || n.startsWith("metadata");
+                || n.equals("metadata") || n.startsWith("metadata")
+                || n.equals("super") || n.startsWith("super")
+                || n.equals("sdc");
     }
 
     private long availableBytes() {
@@ -2103,9 +3271,20 @@ public class MainActivity extends Activity {
     private void startBundleBackup(final List<Partition> selected, final String fileName) {
         if (busy || selected.isEmpty()) return;
         if (!guardIntegrity()) return;
+        long total = 0;
+        for (Partition p : selected) if (p.size > 0) total += p.size;
+        long free = availableBytes();
+        if (free >= 0 && total + BACKUP_SAFETY > free) {
+            showError("存储空间不足", "备份预计需要约 " + Ui.size(total + BACKUP_SAFETY)
+                    + "，当前可用 " + Ui.size(free) + "。请先清理空间。");
+            return;
+        }
         busy = true;
+        backupCancelled = false;
+        activeBackupProcess = null;
         Ui.keepScreenOn(this, true);
         ProgressPanel panel = showProgress("一键备份", "正在准备 ZIP…");
+        panel.enableCancel(() -> cancelBackup(panel));
         io.execute(() -> {
             BundleOutcome outcome = createBundle(selected, fileName, (percent, stage, detailText) ->
                     main.post(() -> panel.update(percent, stage, detailText)));
@@ -2116,6 +3295,8 @@ public class MainActivity extends Activity {
                 if (outcome.ok) {
                     scanFile(outcome.path);
                     showBundleResult(outcome);
+                } else if (isCancelled(outcome.message)) {
+                    Ui.toast(this, BACKUP_CANCELLED_MESSAGE);
                 } else {
                     showError("一键备份失败", outcome.message);
                 }
@@ -2125,6 +3306,9 @@ public class MainActivity extends Activity {
 
     private BundleOutcome createBundle(final List<Partition> selected, final String fileName,
                                        final BundleProgress progress) {
+        if (backupCancelled) {
+            return new BundleOutcome(false, "", 0, selected.size(), BACKUP_CANCELLED_MESSAGE);
+        }
         File base = getExternalFilesDir(null);
         if (base == null) base = getFilesDir();
         File stageDir = new File(base, "bundle_staging");
@@ -2144,7 +3328,7 @@ public class MainActivity extends Activity {
         long total = 0;
         for (Partition p : selected) if (p.size > 0) total += p.size;
         StringBuilder manifest = new StringBuilder();
-        manifest.append("分区镜像 一键备份\n");
+        manifest.append(Author.appName()).append(" 一键备份\n");
         manifest.append("备份时间: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())).append("\n");
         manifest.append("设备: ").append(deviceModel).append("\n");
         manifest.append("Android: ").append(androidVersion).append("\n");
@@ -2170,6 +3354,7 @@ public class MainActivity extends Activity {
             zos.closeEntry();
 
             for (Partition p : selected) {
+                if (backupCancelled) throw new BackupCancelledException();
                 index++;
                 if (progress != null) {
                     long now = System.currentTimeMillis();
@@ -2185,12 +3370,13 @@ public class MainActivity extends Activity {
                 Process process = null;
                 long entryBytes = 0;
                 try {
-                    process = RootShell.startBinary("dd if=" + RootShell.q(p.path) + " bs=1M");
+                    process = RootShell.startBinary("exec dd if=" + RootShell.q(p.path) + " bs=1M");
                     try (InputStream in = process.getInputStream()) {
                         byte[] buf = new byte[1024 * 1024];
                         int n;
                         long lastUi = 0;
                         while ((n = in.read(buf)) != -1) {
+                            if (backupCancelled) throw new BackupCancelledException();
                             if (n == 0) continue;
                             zos.write(buf, 0, n);
                             entryBytes += n;
@@ -2205,13 +3391,16 @@ public class MainActivity extends Activity {
                             }
                         }
                     }
+                    if (backupCancelled) throw new BackupCancelledException();
                     int code = process.waitFor();
                     if (code != 0) {
                         throw new IOException("读取 " + p.name + " 失败（dd 退出码 " + code + "）");
                     }
                 } finally {
                     if (process != null) process.destroy();
+                    if (activeBackupProcess == process) activeBackupProcess = null;
                 }
+                if (backupCancelled) throw new BackupCancelledException();
                 if (p.size > 0 && entryBytes != p.size) {
                     throw new IOException("分区 " + p.name + " 读取不完整（"
                             + entryBytes + " / " + p.size + " 字节）");
@@ -2219,8 +3408,16 @@ public class MainActivity extends Activity {
                 zos.closeEntry();
             }
             zos.finish();
-        } catch (Exception e) {
+        } catch (BackupCancelledException ce) {
+            activeBackupProcess = null;
             part.delete();
+            return new BundleOutcome(false, "", 0, selected.size(), BACKUP_CANCELLED_MESSAGE);
+        } catch (Exception e) {
+            activeBackupProcess = null;
+            part.delete();
+            if (backupCancelled) {
+                return new BundleOutcome(false, "", 0, selected.size(), BACKUP_CANCELLED_MESSAGE);
+            }
             return new BundleOutcome(false, "", 0, selected.size(),
                     "打包失败：" + friendlyError(e) + "\n\n请确认存储空间充足且分区可读。");
         }
@@ -2252,6 +3449,137 @@ public class MainActivity extends Activity {
                 "打包已完成，但无法移动到 Download，也无法重命名临时文件。");
     }
 
+    private void openBackupFolder() {
+        final String authority = "com.android.externalstorage.documents";
+        final String documentId = "primary:Download/PartitionImages";
+        Uri folder = DocumentsContract.buildDocumentUri(authority, documentId);
+        Uri tree = DocumentsContract.buildTreeDocumentUri(authority, documentId);
+
+        Intent folderView = new Intent(Intent.ACTION_VIEW);
+        folderView.setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR);
+        folderView.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        Intent treeView = new Intent(Intent.ACTION_VIEW);
+        treeView.setDataAndType(tree, DocumentsContract.Document.MIME_TYPE_DIR);
+        treeView.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        picker.putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder);
+        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+
+        Intent getContent = new Intent(Intent.ACTION_GET_CONTENT);
+        getContent.addCategory(Intent.CATEGORY_OPENABLE);
+        getContent.setType("*/*");
+        getContent.putExtra(DocumentsContract.EXTRA_INITIAL_URI, folder);
+
+        List<AppChoice> choices = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        addChoices(choices, seen, folderView, true, "直接打开文件夹");
+        addChoices(choices, seen, treeView, true, "直接打开文件夹");
+        addChoices(choices, seen, picker, false, "文件选择器，请进入 Download/PartitionImages");
+        addChoices(choices, seen, getContent, false, "文件选择器，请进入 Download/PartitionImages");
+
+        boolean hasDocumentsUi = false;
+        for (String pkg : seen) {
+            if (pkg.contains("documentsui")) { hasDocumentsUi = true; break; }
+        }
+        if (!hasDocumentsUi) {
+            choices.add(new AppChoice("系统文件选择器",
+                    getPackageManager().getDefaultActivityIcon(), picker, false,
+                    "进入 Download/PartitionImages"));
+        }
+        Collections.sort(choices, (a, b) -> {
+            if (a.folder != b.folder) return a.folder ? -1 : 1;
+            return a.label.compareToIgnoreCase(b.label);
+        });
+
+        CappedScrollView sv = new CappedScrollView(this, 0.9f);
+        LinearLayout card = dialogCard();
+        sv.addView(card, new ScrollView.LayoutParams(MATCH, WRAP));
+        LinearLayout heading = dialogHeading(card, "打开文件夹", "选择打开方式");
+        TextView close = closeButton();
+        heading.addView(close);
+
+        TextView path = codeBlock(BACKUP_DIR);
+        addTop(card, path, 14);
+        final Dialog d = Ui.dialog(this, sv, true);
+        if (choices.isEmpty()) {
+            TextView empty = Ui.text(this,
+                    "没有找到可用的文件管理器。可以复制路径后手动打开。", 11.5f, Ui.TEXT_DIM, false);
+            addTop(card, empty, 14);
+        } else {
+            for (AppChoice choice : choices) {
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setBackground(Ui.ripple(this, Ui.outline(this, Ui.CARD_2, 14, Ui.STROKE_SOFT, 1),
+                        Ui.DARK ? 0x22FFFFFF : 0x12000000));
+                Ui.pad(row, 11, 9, 11, 9, this);
+                ImageView icon = new ImageView(this);
+                icon.setImageDrawable(choice.icon);
+                row.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 32), Ui.dp(this, 32)));
+                LinearLayout text = new LinearLayout(this);
+                text.setOrientation(LinearLayout.VERTICAL);
+                text.addView(Ui.text(this, choice.label, 13f, Ui.TEXT, true));
+                TextView sub = Ui.text(this, choice.subtitle, 9.5f, Ui.TEXT_FAINT, false);
+                addTop(text, sub, 3);
+                LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
+                tLp.leftMargin = Ui.dp(this, 11);
+                row.addView(text, tLp);
+                TextView arrow = Ui.text(this, "›", 18f, Ui.TEXT_FAINT, false);
+                row.addView(arrow);
+                row.setOnClickListener(v -> {
+                    d.dismiss();
+                    try {
+                        startActivity(choice.intent);
+                    } catch (Exception e) {
+                        Ui.toast(this, "无法启动该应用，请复制路径手动打开");
+                    }
+                });
+                addTop(card, row, 7);
+            }
+        }
+        TextView copy = Ui.button(this, "复制路径", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
+        addTop(card, copy, 14);
+        close.setOnClickListener(v -> d.dismiss());
+        copy.setOnClickListener(v -> Ui.copy(this, "backup path", BACKUP_DIR));
+        d.show();
+    }
+
+    private static final class AppChoice {
+        final String label;
+        final Drawable icon;
+        final Intent intent;
+        final boolean folder;
+        final String subtitle;
+
+        AppChoice(String label, Drawable icon, Intent intent, boolean folder, String subtitle) {
+            this.label = label;
+            this.icon = icon;
+            this.intent = intent;
+            this.folder = folder;
+            this.subtitle = subtitle;
+        }
+    }
+
+    private void addChoices(List<AppChoice> out, java.util.Set<String> seen, Intent base,
+                            boolean folder, String subtitle) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> resolved = pm.queryIntentActivities(base, PackageManager.MATCH_DEFAULT_ONLY);
+        for (ResolveInfo info : resolved) {
+            String pkg = info.activityInfo.packageName;
+            if (!seen.add(pkg)) continue;
+            Intent target = new Intent(base);
+            target.setComponent(new ComponentName(pkg, info.activityInfo.name));
+            target.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            CharSequence label = info.loadLabel(pm);
+            out.add(new AppChoice(label == null ? pkg : label.toString(),
+                    info.loadIcon(pm), target, folder, subtitle));
+        }
+    }
+
     private void showBundleResult(BundleOutcome outcome) {
         CappedScrollView sv = new CappedScrollView(this, 0.88f);
         LinearLayout card = dialogCard();
@@ -2278,15 +3606,18 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         TextView copy = Ui.button(this, "复制路径", Ui.CARD_2, Ui.TEXT_DIM, Ui.STROKE);
-        TextView done = Ui.button(this, "完成", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        TextView open = Ui.button(this, "打开文件夹", Ui.CARD_2, Ui.TEXT, Ui.STROKE);
         LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(0, WRAP, 1f);
-        LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(0, WRAP, 1.3f);
-        dLp.leftMargin = Ui.dp(this, 9);
+        LinearLayout.LayoutParams oLp = new LinearLayout.LayoutParams(0, WRAP, 1.2f);
+        oLp.leftMargin = Ui.dp(this, 9);
         buttons.addView(copy, cLp);
-        buttons.addView(done, dLp);
+        buttons.addView(open, oLp);
         addTop(card, buttons, 16);
+        TextView done = Ui.button(this, "完成", Ui.ACCENT, Ui.ACCENT_DARK, 0);
+        addTop(card, done, 9);
         Dialog d = Ui.dialog(this, sv, true);
         copy.setOnClickListener(v -> Ui.copy(this, "zip backup path", outcome.path));
+        open.setOnClickListener(v -> openBackupFolder());
         done.setOnClickListener(v -> d.dismiss());
         d.show();
     }
@@ -2456,6 +3787,9 @@ public class MainActivity extends Activity {
         confirm.setBackground(Ui.outline(this, Ui.BG_SOFT, 12, Ui.STROKE, 1));
         Ui.pad(confirm, 12, 10, 12, 10, this);
         addTop(card, confirm, 8);
+        TextView nameError = Ui.text(this, "分区名不一致，请重新输入", 10f, Ui.RED, true);
+        nameError.setVisibility(View.GONE);
+        addTop(card, nameError, 5);
 
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -2477,7 +3811,10 @@ public class MainActivity extends Activity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
             @Override public void afterTextChanged(Editable s) {
-                boolean match = s != null && s.toString().trim().equals(target.name);
+                String typed = s == null ? "" : s.toString().trim();
+                boolean match = typed.equals(target.name);
+                boolean showError = !typed.isEmpty() && !match;
+                nameError.setVisibility(showError ? View.VISIBLE : View.GONE);
                 write.setEnabled(match);
                 write.setAlpha(match ? 1f : 0.55f);
                 write.setTextColor(match ? Ui.ACCENT_DARK : Ui.TEXT_FAINT);
@@ -2486,7 +3823,11 @@ public class MainActivity extends Activity {
             }
         });
         write.setOnClickListener(v -> {
-            if (!confirm.getText().toString().trim().equals(target.name)) return;
+            if (!confirm.getText().toString().trim().equals(target.name)) {
+                nameError.setVisibility(View.VISIBLE);
+                Ui.toast(this, "分区名不一致");
+                return;
+            }
             d.dismiss();
             startFlash(target, info, backupBox.isChecked());
         });
@@ -2497,6 +3838,8 @@ public class MainActivity extends Activity {
         if (busy) return;
         if (!guardIntegrity()) return;
         busy = true;
+        backupCancelled = false;
+        activeBackupProcess = null;
         Ui.keepScreenOn(this, true);
         ProgressPanel panel = showProgress("正在写入", "准备写入 " + target.name + "…");
         io.execute(() -> {
@@ -2771,11 +4114,14 @@ public class MainActivity extends Activity {
         addTop(card, detail, 8);
         TextView note = Ui.text(this, "请保持应用在前台，不要退出、断电或强行停止。", 10f, Ui.TEXT_FAINT, false);
         addTop(card, note, 14);
+        TextView cancelButton = Ui.button(this, "取消备份", Ui.CARD_2, Ui.RED, Ui.STROKE);
+        cancelButton.setVisibility(View.GONE);
+        addTop(card, cancelButton, 12);
 
         Dialog dialog = Ui.dialog(this, card, false);
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
-        return new ProgressPanel(dialog, stage, percent, detail, bar);
+        return new ProgressPanel(dialog, stage, percent, detail, bar, cancelButton);
     }
 
     private final class ProgressPanel {
@@ -2784,13 +4130,32 @@ public class MainActivity extends Activity {
         final TextView percent;
         final TextView detail;
         final ProgressBar bar;
+        final TextView cancelButton;
 
-        ProgressPanel(Dialog dialog, TextView stage, TextView percent, TextView detail, ProgressBar bar) {
+        ProgressPanel(Dialog dialog, TextView stage, TextView percent, TextView detail,
+                      ProgressBar bar, TextView cancelButton) {
             this.dialog = dialog;
             this.stage = stage;
             this.percent = percent;
             this.detail = detail;
             this.bar = bar;
+            this.cancelButton = cancelButton;
+        }
+
+        void enableCancel(Runnable action) {
+            cancelButton.setVisibility(View.VISIBLE);
+            cancelButton.setOnClickListener(v -> {
+                cancelButton.setEnabled(false);
+                cancelButton.setText("正在取消…");
+                cancelButton.setAlpha(0.55f);
+                action.run();
+            });
+        }
+
+        void setCancelPending() {
+            cancelButton.setEnabled(false);
+            cancelButton.setText("正在取消…");
+            cancelButton.setAlpha(0.55f);
         }
 
         void update(int pct, String stageText, String detailText) {
@@ -2888,6 +4253,25 @@ public class MainActivity extends Activity {
             postDelayed(captureTask, 90);
         }
 
+        void beginBubbleDrag() {
+            if (bubbleAnimator != null) bubbleAnimator.cancel();
+            if (bubbleLeft < 0) {
+                setSelectedTab(selectedTab, false);
+            }
+        }
+
+        void moveBubbleTo(float centerX) {
+            float width = bubbleRight - bubbleLeft;
+            if (width <= 0) width = Ui.dp(getContext(), 64);
+            float left = centerX - width / 2f;
+            float min = Ui.dp(getContext(), 5);
+            float max = getWidth() - Ui.dp(getContext(), 5) - width;
+            left = Math.max(min, Math.min(Math.max(min, max), left));
+            bubbleLeft = left;
+            bubbleRight = left + width;
+            invalidate();
+        }
+
         void setSelectedTab(int tab, boolean animate) {
             if (!glass) return;
             selectedTab = tab;
@@ -2961,11 +4345,12 @@ public class MainActivity extends Activity {
                 raw = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(raw);
                 canvas.drawColor(Ui.BG);
-                canvas.translate(source.getLeft() - getLeft(), source.getTop() - getTop());
+                canvas.translate(source.getLeft() - (getLeft() + getTranslationX()),
+                        source.getTop() - (getTop() + getTranslationY()));
                 source.draw(canvas);
 
-                int sw = Math.max(8, w / 8);
-                int sh = Math.max(4, h / 8);
+                int sw = Math.max(8, w / 10);
+                int sh = Math.max(4, h / 10);
                 Bitmap small = Bitmap.createScaledBitmap(raw, sw, sh, true);
                 int[] pixels = new int[sw * sh];
                 small.getPixels(pixels, 0, sw, 0, 0, sw, sh);
@@ -3034,8 +4419,8 @@ public class MainActivity extends Activity {
                 canvas.drawBitmap(blurred, src, rect, paint);
             }
 
-            int tintTop = Ui.DARK ? 0x9E080808 : 0xC2FFFFFF;
-            int tintBottom = Ui.DARK ? 0xB80A0A0A : 0xB8FFFFFF;
+            int tintTop = Ui.DARK ? 0x8C080808 : 0xB0FFFFFF;
+            int tintBottom = Ui.DARK ? 0xA60A0A0A : 0x9CFFFFFF;
             paint.setShader(new LinearGradient(0, 0, 0, h,
                     new int[]{tintTop, tintBottom}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             canvas.drawRect(rect, paint);
@@ -3101,11 +4486,16 @@ public class MainActivity extends Activity {
                 canvas.restore();
 
                 paint.setStyle(Paint.Style.STROKE);
-                paint.setStrokeWidth(Ui.dp(getContext(), 1));
+                paint.setStrokeWidth(Ui.dp(getContext(), 2));
                 paint.setShader(null);
+                paint.setColor(Ui.withAlpha(Ui.ACCENT, 0x55));
+                RectF accentRing = new RectF(bubble);
+                accentRing.inset(-Ui.dp(getContext(), 1.5f), -Ui.dp(getContext(), 1.5f));
+                canvas.drawRoundRect(accentRing, br + Ui.dp(getContext(), 1.5f),
+                        br + Ui.dp(getContext(), 1.5f), paint);
+                paint.setStrokeWidth(Ui.dp(getContext(), 1));
                 paint.setColor(Ui.DARK ? 0x45FFFFFF : 0xE8FFFFFF);
                 canvas.drawRoundRect(bubble, br, br, paint);
-                paint.setStyle(Paint.Style.STROKE);
                 paint.setStrokeWidth(Ui.dp(getContext(), 1));
                 paint.setColor(Ui.DARK ? 0x30FFFFFF : 0x90FFFFFF);
                 canvas.drawLine(bubbleLeft + br * 0.8f, top + Ui.dp(getContext(), 1.2f),

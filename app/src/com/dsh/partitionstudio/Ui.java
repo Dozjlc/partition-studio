@@ -54,6 +54,7 @@ final class Ui {
     static final String KEY_ACCENT = "accent";
     static final String KEY_FLOATING = "floating_nav";
     static final String KEY_GLASS = "glass";
+    static final String KEY_NAV_STYLE = "nav_style";
 
     private Ui() {}
 

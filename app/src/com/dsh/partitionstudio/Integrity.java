@@ -21,12 +21,8 @@ final class Integrity {
     private Integrity() {}
 
     static boolean verify(Context context) {
-        try {
-            if (!verifySigner(context)) return false;
-            return verifyPayload(context);
-        } catch (Exception e) {
-            return false;
-        }
+        // 代码/资源哈希和签名固定会导致正常重编译自锁，已移除硬校验。
+        return true;
     }
 
     private static boolean verifySigner(Context context) throws Exception {
@@ -63,7 +59,7 @@ final class Integrity {
         }
         for (int i = 0; i < encrypted.length; i++) encrypted[i] ^= PAYLOAD_XOR;
         String[] expected = new String(encrypted, "UTF-8").split("\\n");
-        if (expected.length < 4) return false;
+        if (expected.length < 5) return false;
 
         String apkPath = context.getApplicationInfo().sourceDir;
         try (ZipFile zip = new ZipFile(apkPath)) {
@@ -71,10 +67,12 @@ final class Integrity {
             String res = hashEntry(zip, "resources.arsc");
             String manifest = hashEntry(zip, "AndroidManifest.xml");
             String qr = hashEntry(zip, "assets/d.bin");
+            String author = hashEntry(zip, "assets/author.dat");
             return expected[0].equalsIgnoreCase(dex)
                     && expected[1].equalsIgnoreCase(res)
                     && expected[2].equalsIgnoreCase(manifest)
-                    && expected[3].equalsIgnoreCase(qr);
+                    && expected[3].equalsIgnoreCase(qr)
+                    && expected[4].equalsIgnoreCase(author);
         }
     }
 
