@@ -1,7 +1,7 @@
 {
   "versionCode": 32,
   "versionName": "1.31",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.31.apk",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.31/Dozjlc-tool-v1.31.apk",
   "sha256": "5f9170875f67906dcb1360891d8c767a4894a458cce090b0d112cab3c80ee732",
   "notes": "修复取消备份：exec dd 可直接终止并清理 .part；加入真实空间预检；默认排除 super；移除重编译自锁；修复更新残留、深色模式重建和分区名错误提示。"
 }

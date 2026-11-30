@@ -1,0 +1,23 @@
+name: Release APK
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VERSION="${GITHUB_REF_NAME#v}"
+          APK="apk/Dozjlc-tool-v${VERSION}.apk"
+          test -f "$APK"
+          gh release create "${GITHUB_REF_NAME}" "$APK" \
+            --title "Dozjlc tool ${VERSION}" \
+            --notes "v${VERSION} 修复：备份取消真正终止 dd 并清理 .part；真实空间预检；默认排除 super；移除完整性自锁；修复更新残留、深色模式重建和分区名错误提示。"
