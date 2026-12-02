@@ -1,7 +1,7 @@
 {
-  "versionCode": 35,
-  "versionName": "1.34",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.34/Dozjlc-tool-v1.34.apk",
-  "sha256": "f023e982e56dd1c849bf3ebfd31cbab9c8cf4ecc031bcde6b235d1481a39daf6",
-  "notes": "老机型分区兼容：自动扫描 /dev/block/bootdevice/by-name、platform/*/by-name，并加 /sys/class/block 和裸块设备兜底。"
+  "versionCode": 36,
+  "versionName": "1.35",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.35/Dozjlc-tool-v1.35.apk",
+  "sha256": "1df768e9b07289d0dc28e1e314f105ae9a9b3362ef282164dc917fc377b16792",
+  "notes": "修复 Android 8.1 更新下载写入公共 Download 无权限的问题；更新包改存 App 专属目录。"
 }
