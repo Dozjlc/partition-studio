@@ -1,7 +1,7 @@
 {
-  "versionCode": 37,
-  "versionName": "1.36",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.36/Dozjlc-tool-v1.36.apk",
-  "sha256": "5793bcad29276e09f5267a27d298475d87c33c0e28fc2b83ff951b3115f67830",
-  "notes": "镜像大于目标分区时拒绝写入，避免把 boot 写成半截并损坏分区。"
+  "versionCode": 38,
+  "versionName": "1.37",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.37/Dozjlc-tool-v1.37.apk",
+  "sha256": "a776c62e6ded14d787a64bd4af4f6b40f07138c210cd5457c3ae8e1ebc9f4d0e",
+  "notes": "新增“写入后清零分区剩余部分（全部替换）”选项，可完整替换 recovery 等分区。"
 }
