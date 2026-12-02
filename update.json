@@ -1,7 +1,7 @@
 {
-  "versionCode": 39,
-  "versionName": "1.38",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.38/Dozjlc-tool-v1.38.apk",
-  "sha256": "b65fed4fb728e151c461eda5666575c56b77c577fc5e56d50de064293ad56976",
-  "notes": "关于页改为读取真实 APK 版本，不再硬编码 1.31。"
+  "versionCode": 40,
+  "versionName": "1.39",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.39/Dozjlc-tool-v1.39.apk",
+  "sha256": "edbdcfc06ac3f14ec7fdfea636330b488da96884d84e73792b5556395a10f700",
+  "notes": "老机型 dd 兼容：去掉不支持的 conv=fsync，写入后单独 sync，并显示 dd 真实错误。"
 }
