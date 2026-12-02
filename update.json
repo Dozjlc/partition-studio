@@ -1,7 +1,7 @@
 {
-  "versionCode": 44,
-  "versionName": "1.43",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.43.apk",
-  "sha256": "979635df4bd59d97bd42367c55a4a62df96854c51853f8883a914f219baad0cf",
-  "notes": "修复 dd 预检标记误判，写入流程现在能继续。"
+  "versionCode": 45,
+  "versionName": "1.44",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.44.apk",
+  "sha256": "8b6d383920a23b68dbae4a951db8164a78890f0fe6561c9dcf8023ea58fd764b",
+  "notes": "写入改为 cat 流式写块设备，绕开老机型 toybox dd 段错误。"
 }
