@@ -1,7 +1,7 @@
 {
-  "versionCode": 41,
-  "versionName": "1.40",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.40/Dozjlc-tool-v1.40.apk",
-  "sha256": "a4d0b83271aa12d5af767a63114a99430670abcaef0fe71fb7257c3096243ffb",
-  "notes": "修复老机型无 dd 命令（自动切换 toybox/busybox），默认完整替换分区。"
+  "versionCode": 42,
+  "versionName": "1.41",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.41/Dozjlc-tool-v1.41.apk",
+  "sha256": "2b4da59ba8cd218d3a47493d1767fd03d10e1bd604b5ba284b1ad2fb9f2e62d3",
+  "notes": "更新检查同时比较 CDN 与 GitHub raw，取更高版本，修复 CDN 缓存导致误报最新。"
 }
