@@ -1,7 +1,7 @@
 {
-  "versionCode": 40,
-  "versionName": "1.39",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.39/Dozjlc-tool-v1.39.apk",
-  "sha256": "edbdcfc06ac3f14ec7fdfea636330b488da96884d84e73792b5556395a10f700",
-  "notes": "老机型 dd 兼容：去掉不支持的 conv=fsync，写入后单独 sync，并显示 dd 真实错误。"
+  "versionCode": 41,
+  "versionName": "1.40",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.40/Dozjlc-tool-v1.40.apk",
+  "sha256": "a4d0b83271aa12d5af767a63114a99430670abcaef0fe71fb7257c3096243ffb",
+  "notes": "修复老机型无 dd 命令（自动切换 toybox/busybox），默认完整替换分区。"
 }
