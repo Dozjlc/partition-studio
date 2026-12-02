@@ -1,7 +1,7 @@
 {
-  "versionCode": 36,
-  "versionName": "1.35",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.35/Dozjlc-tool-v1.35.apk",
-  "sha256": "1df768e9b07289d0dc28e1e314f105ae9a9b3362ef282164dc917fc377b16792",
-  "notes": "修复 Android 8.1 更新下载写入公共 Download 无权限的问题；更新包改存 App 专属目录。"
+  "versionCode": 37,
+  "versionName": "1.36",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.36/Dozjlc-tool-v1.36.apk",
+  "sha256": "5793bcad29276e09f5267a27d298475d87c33c0e28fc2b83ff951b3115f67830",
+  "notes": "镜像大于目标分区时拒绝写入，避免把 boot 写成半截并损坏分区。"
 }
