@@ -1,7 +1,7 @@
 {
-  "versionCode": 42,
-  "versionName": "1.41",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.41/Dozjlc-tool-v1.41.apk",
-  "sha256": "2b4da59ba8cd218d3a47493d1767fd03d10e1bd604b5ba284b1ad2fb9f2e62d3",
-  "notes": "更新检查同时比较 CDN 与 GitHub raw，取更高版本，修复 CDN 缓存导致误报最新。"
+  "versionCode": 43,
+  "versionName": "1.42",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.42/Dozjlc-tool-v1.42.apk",
+  "sha256": "08ae236d62377c3c0703d4316ea40bb30ec7e39ae476d6ebac7f71ef69e91aa4",
+  "notes": "老机型优先使用 /system/bin/toybox dd，避免坏掉的 /system/bin/dd 导致 RC127。"
 }
