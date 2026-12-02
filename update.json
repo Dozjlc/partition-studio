@@ -1,7 +1,7 @@
 {
   "versionCode": 43,
   "versionName": "1.42",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.42/Dozjlc-tool-v1.42.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.42.apk",
   "sha256": "08ae236d62377c3c0703d4316ea40bb30ec7e39ae476d6ebac7f71ef69e91aa4",
   "notes": "老机型优先使用 /system/bin/toybox dd，避免坏掉的 /system/bin/dd 导致 RC127。"
 }
