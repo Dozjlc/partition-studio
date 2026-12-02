@@ -1,7 +1,7 @@
 {
-  "versionCode": 38,
-  "versionName": "1.37",
-  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.37/Dozjlc-tool-v1.37.apk",
-  "sha256": "a776c62e6ded14d787a64bd4af4f6b40f07138c210cd5457c3ae8e1ebc9f4d0e",
-  "notes": "新增“写入后清零分区剩余部分（全部替换）”选项，可完整替换 recovery 等分区。"
+  "versionCode": 39,
+  "versionName": "1.38",
+  "url": "https://github.com/Dozjlc/partition-studio/releases/download/v1.38/Dozjlc-tool-v1.38.apk",
+  "sha256": "b65fed4fb728e151c461eda5666575c56b77c577fc5e56d50de064293ad56976",
+  "notes": "关于页改为读取真实 APK 版本，不再硬编码 1.31。"
 }
