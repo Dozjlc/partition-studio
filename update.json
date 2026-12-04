@@ -1,7 +1,7 @@
 {
-  "versionCode": 48,
-  "versionName": "1.47",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.47.apk",
-  "sha256": "760399e59bfb0373d5724fc17303c96005d87f6608811c9eaeea71695e91ac92",
-  "notes": "自动检测更新改为单独设置行。"
+  "versionCode": 49,
+  "versionName": "1.46",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.46-fix.apk",
+  "sha256": "82f479f8cd3adf72d2b924810283c536dde02bea2aa2dbe9305a9dd6939f7127",
+  "notes": "1.46 修正版：自动检测更新改为单独设置行；版本号保持 1.46。"
 }
