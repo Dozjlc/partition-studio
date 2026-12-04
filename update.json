@@ -1,7 +1,7 @@
 {
-  "versionCode": 45,
-  "versionName": "1.44",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.44.apk",
-  "sha256": "8b6d383920a23b68dbae4a951db8164a78890f0fe6561c9dcf8023ea58fd764b",
-  "notes": "写入改为 cat 流式写块设备，绕开老机型 toybox dd 段错误。"
+  "versionCode": 46,
+  "versionName": "1.45",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.45.apk",
+  "sha256": "ddd761bf6b6623868ae9be9f2edec1baf292f77a77c7789a4cae6c7c8cbf5342",
+  "notes": "新增无线调试开关：Root 开启 5555 端口，显示 Wi-Fi IP 和 adb connect 命令，可一键关闭。"
 }
