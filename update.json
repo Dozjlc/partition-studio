@@ -1,7 +1,7 @@
 {
-  "versionCode": 45,
-  "versionName": "1.44",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.44.apk",
-  "sha256": "8b6d383920a23b68dbae4a951db8164a78890f0fe6561c9dcf8023ea58fd764b",
-  "notes": "撤回 v1.45 无线调试版本，回到 v1.44。"
+  "versionCode": 47,
+  "versionName": "1.46",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.46.apk",
+  "sha256": "6b11df8acef9454b0145b048d798c5aca65e4b92b44655a4bce8eefcced935e4",
+  "notes": "新增自动检测更新开关；移除已撤回的无线调试入口。"
 }
