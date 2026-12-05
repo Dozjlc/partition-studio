@@ -1,7 +1,7 @@
 {
   "versionCode": 51,
   "versionName": "1.48",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.48.apk",
-  "sha256": "39efcf9eb95e97913efd2e230d9b2f0ae6426c33aeafab26929ee86e0f203244",
-  "notes": "1.48：底部导航栏改为液态玻璃（位移向量场折射 + 边缘轮廓光 + 冷暖色散），其余界面、配色与布局未改动。"
+  "url": "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.48.apk",
+  "sha256": "fda721ae18263732b100938ffd5d30beed164662ccea11b9c13018849f8ead55",
+  "notes": "1.48：底部导航栏重做为液态玻璃。底栏为纯白磨砂，选中块改为透明透镜（边缘折射聚拢 + 淡色散），长按 260ms 抬起并跟手拖动；安卓 13+ 走 RenderNode 硬件模糊，无截屏闪烁。其余界面、配色与布局未改动。"
 }
