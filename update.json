@@ -1,7 +1,7 @@
 {
-  "versionCode": 50,
-  "versionName": "1.47.1",
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.47.1.apk",
-  "sha256": "6f6e4706de745a814ed8dc857df62e23a018446fc1e0c4c44acb4eddff22cbc6",
-  "notes": "1.47.1：源码同步、自动更新开关单独设置行、cat 完整写入、老机型兼容。"
+  "versionCode": 51,
+  "versionName": "1.48",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/partition-studio@main/apk/Dozjlc-tool-v1.48.apk",
+  "sha256": "39efcf9eb95e97913efd2e230d9b2f0ae6426c33aeafab26929ee86e0f203244",
+  "notes": "1.48：底部导航栏改为液态玻璃（位移向量场折射 + 边缘轮廓光 + 冷暖色散），其余界面、配色与布局未改动。"
 }

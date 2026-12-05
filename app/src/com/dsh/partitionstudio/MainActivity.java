@@ -25,6 +25,7 @@ import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Outline;
 import android.graphics.Path;
+import android.graphics.PathMeasure;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
@@ -4568,12 +4569,12 @@ public class MainActivity extends Activity {
                         source.getTop() - (getTop() + getTranslationY()));
                 source.draw(canvas);
 
-                int sw = Math.max(8, w / 10);
-                int sh = Math.max(4, h / 10);
+                int sw = Math.max(24, w / 4);
+                int sh = Math.max(8, h / 4);
                 Bitmap small = Bitmap.createScaledBitmap(raw, sw, sh, true);
                 int[] pixels = new int[sw * sh];
                 small.getPixels(pixels, 0, sw, 0, 0, sw, sh);
-                blurPixels(pixels, sw, sh, 2);
+                blurPixels(pixels, sw, sh, 1);
                 small.setPixels(pixels, 0, sw, 0, 0, sw, sh);
                 if (blurred != null) blurred.recycle();
                 blurred = small;
@@ -4587,6 +4588,146 @@ public class MainActivity extends Activity {
             } finally {
                 if (raw != null) raw.recycle();
                 dirty = false;
+            }
+        }
+
+        // ===== 液态玻璃：位移向量场折射（位移贴图->UV 偏移->轮廓光）=====
+        private static final int MESH_W = 26;
+        private static final int MESH_H = 8;
+        private float[] meshVerts;
+        private Path rimPath;
+        private PathMeasure rimMeasure;
+
+        private float capsuleSdf(float w, float h, float x, float y) {
+            float r = h * 0.5f;
+            float px = Math.abs(x - w * 0.5f) - (w * 0.5f - r);
+            float py = Math.abs(y - r);
+            float ox = px > 0f ? px : 0f;
+            float oy = py > 0f ? py : 0f;
+            return (float) Math.sqrt(ox * ox + oy * oy)
+                    + Math.min(px > py ? px : py, 0f) - r;
+        }
+
+        private float[] buildDisplacementMesh(float w, float h) {
+            int vw = MESH_W + 1;
+            int vh = MESH_H + 1;
+            if (meshVerts == null || meshVerts.length != vw * vh * 2) {
+                meshVerts = new float[vw * vh * 2];
+            }
+            float r = h * 0.5f;
+            float band = Math.max(1f, h * 0.62f);
+            float maxOff = r * 0.62f;
+            for (int j = 0; j <= MESH_H; j++) {
+                for (int i = 0; i <= MESH_W; i++) {
+                    float x = w * i / (float) MESH_W;
+                    float y = h * j / (float) MESH_H;
+                    float d = capsuleSdf(w, h, x, y);
+                    float t = 1f - Math.min(1f, Math.max(0f, -d / band));
+                    t = (float) Math.pow(t, 1.6f);
+                    float gx = capsuleSdf(w, h, x + 0.75f, y) - capsuleSdf(w, h, x - 0.75f, y);
+                    float gy = capsuleSdf(w, h, x, y + 0.75f) - capsuleSdf(w, h, x, y - 0.75f);
+                    float gl = (float) Math.hypot(gx, gy);
+                    if (gl > 1e-5f) {
+                        gx /= gl;
+                        gy /= gl;
+                    } else {
+                        gx = 0f;
+                        gy = 0f;
+                    }
+                    float k = t * maxOff;
+                    int idx = (j * vw + i) * 2;
+                    meshVerts[idx] = x + gx * k;
+                    meshVerts[idx + 1] = y + gy * k;
+                }
+            }
+            return meshVerts;
+        }
+
+        private void drawRimLight(Canvas canvas, float w, float h, float r) {
+            if (rimPath == null) rimPath = new Path();
+            rimPath.reset();
+            rimPath.addRoundRect(new RectF(0f, 0f, w, h), r, r, Path.Direction.CW);
+            if (rimMeasure == null) rimMeasure = new PathMeasure();
+            rimMeasure.setPath(rimPath, false);
+            float len = rimMeasure.getLength();
+            if (len <= 0f) return;
+
+            final int steps = 84;
+            float cy = h * 0.5f;
+            float lx = -0.7071f;
+            float ly = -0.7071f;
+            float[] pos = new float[2];
+            float[] tan = new float[2];
+            Paint light = new Paint(Paint.ANTI_ALIAS_FLAG);
+            light.setStyle(Paint.Style.STROKE);
+            light.setStrokeCap(Paint.Cap.ROUND);
+            light.setStrokeWidth(Ui.dp(getContext(), 1.5f));
+            int peak = Ui.DARK ? 0x9A : 0xE8;
+
+            float prevX = 0f;
+            float prevY = 0f;
+            float prevNx = 0f;
+            float prevNy = 0f;
+            boolean has = false;
+            for (int i = 0; i <= steps; i++) {
+                float s = len * i / steps;
+                rimMeasure.getPosTan(s, pos, tan);
+                float ox = Math.min(Math.max(pos[0], r), w - r);
+                float nx = pos[0] - ox;
+                float ny = pos[1] - cy;
+                float nl = (float) Math.hypot(nx, ny);
+                if (nl > 1e-4f) {
+                    nx /= nl;
+                    ny /= nl;
+                } else {
+                    nx = 0f;
+                    ny = 0f;
+                }
+                if (has) {
+                    float dp = nx * lx + ny * ly;
+                    float a = dp > 0f ? dp * dp : 0f;
+                    a = a * 0.86f + 0.07f;
+                    int alpha = (int) Math.min(255f, a * peak);
+                    // 一侧偏暖、另一侧偏冷，模拟色散
+                    int rgb = dp > 0f ? 0xFFF4E2 : 0xE6F0FF;
+                    light.setColor((alpha << 24) | rgb);
+                    canvas.drawLine(prevX, prevY, pos[0], pos[1], light);
+                }
+                prevX = pos[0];
+                prevY = pos[1];
+                prevNx = nx;
+                prevNy = ny;
+                has = true;
+            }
+            // 左上/右下弧段外缘补一条极细色散线
+            light.setStrokeWidth(Ui.dp(getContext(), 0.8f));
+            has = false;
+            for (int i = 0; i <= steps; i++) {
+                float s = len * i / steps;
+                rimMeasure.getPosTan(s, pos, tan);
+                float ox = Math.min(Math.max(pos[0], r), w - r);
+                float nx = pos[0] - ox;
+                float ny = pos[1] - cy;
+                float nl = (float) Math.hypot(nx, ny);
+                if (nl > 1e-4f) {
+                    nx /= nl;
+                    ny /= nl;
+                } else {
+                    nx = 0f;
+                    ny = 0f;
+                }
+                if (has) {
+                    float dp = nx * lx + ny * ly;
+                    float a = dp > 0f ? dp * dp : 0f;
+                    if (a > 0.18f) {
+                        int alpha = (int) Math.min(120f, a * 96f);
+                        light.setColor((alpha << 24) | (dp > 0f ? 0xFF9AB4 : 0x9AC4FF));
+                        canvas.drawLine(prevX, prevY, pos[0], pos[1], light);
+                    }
+                }
+                prevX = pos[0];
+                prevY = pos[1];
+                has = true;
             }
         }
 
@@ -4634,8 +4775,9 @@ public class MainActivity extends Activity {
 
             if (blurred != null) {
                 paint.setFilterBitmap(true);
-                Rect src = new Rect(0, 0, blurred.getWidth(), blurred.getHeight());
-                canvas.drawBitmap(blurred, src, rect, paint);
+                paint.setDither(true);
+                float[] verts = buildDisplacementMesh(w, h);
+                canvas.drawBitmapMesh(blurred, MESH_W, MESH_H, verts, 0, null, 0, paint);
             }
 
             int tintTop = Ui.DARK ? 0x8C080808 : 0xB0FFFFFF;
@@ -4720,6 +4862,7 @@ public class MainActivity extends Activity {
                 canvas.drawLine(bubbleLeft + br * 0.8f, top + Ui.dp(getContext(), 1.2f),
                         bubbleRight - br * 0.8f, top + Ui.dp(getContext(), 1.2f), paint);
             }
+            drawRimLight(canvas, w, h, radius);
             canvas.restore();
 
             paint.setShader(null);
