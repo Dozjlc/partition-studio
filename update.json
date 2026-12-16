@@ -1,8 +1,8 @@
 {
-  "versionCode": 73,
+  "versionCode": 200000,
   "versionName": "1.49",
   "forced": true,
   "url": "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.49.apk",
-  "sha256": "6b466e2ccc735c3e7a70bff552630af823824e324b752dd3d3d9706825c79c64",
-  "notes": "1.49 重要更新（必须更新）：底栏改为液态玻璃磨砂，选中块为清透窗；字号跟随系统；切换页面带弹性回弹；分区列表改为每项独立卡片，滑到顶部/底部边缘时缩放并回弹；设置页「关于」内可查看赞赏二维码。"
+  "sha256": "3650b8702451be457343ba7b9d7af6a2ad0dd96a4bbdc222813102e50dcf7ae2",
+  "notes": "1.49 重要更新（必须更新）：底栏液态玻璃磨砂、选中块清透窗；字号跟随系统；切页弹性回弹；分区列表每项独立卡片，滑到顶部/底部边缘时缩放回弹；设置-关于内可看赞赏码。"
 }
