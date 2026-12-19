@@ -2,15 +2,15 @@
   "versionCode": 200003,
   "versionName": "1.51",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk"
   ],
-  "sha256": "913f737e780c1b17f6bd79ae854f3aeaaf0feae1d425113e8e73074f87fee9de",
-  "notes": "1.51 更新：底栏改为常驻，滚动和键盘都不再收起；强制更新不再能靠返回键绕过（安装返回会重新拦截，已下载可直接继续安装）；分区列表新增排序与只看关键分区；备份页新增记录列表，可查看、复制路径、删除；关于页新增项目仓库与导出诊断报告。"
+  "sha256": "fe886ce5313b73355bd5fbba86c402ab8637af63c6c32a58371a885121414423",
+  "notes": "1.51 更新：底栏常驻不消失；强制更新不可绕过（返回会重新拦截，已下载可直接继续安装）；分区列表支持排序与只看关键分区；备份页新增记录列表（查看/复制路径/删除）；关于页新增项目仓库与导出诊断报告；下载失败会自动换通道重试。"
 }
