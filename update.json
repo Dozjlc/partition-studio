@@ -1,16 +1,16 @@
 {
-  "versionCode": 200003,
+  "versionCode": 200004,
   "versionName": "1.51",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk"
   ],
-  "sha256": "7575f1ac740ecd2c61292a59a52a0fa9777fab5cddadfb81d98e1454d58e9e68",
-  "notes": "1.51 更新：底栏常驻不消失；强制更新不可绕过（返回会重新拦截，已下载可直接继续安装）；检测更新提速——8 条通道并发、短超时、上次结果秒回，自动检查 6 小时内不重复；下载失败或校验不一致自动换通道；分区列表支持排序与只看关键分区；备份页新增记录列表；关于页新增项目仓库与导出诊断报告。"
+  "sha256": "0e78f801f55b84d2e4c11ae78e65e82b64da3cdc5bf55e11ddbdd327309c0d23",
+  "notes": "1.51 更新：新增「分区表与体检」——设备卡片里点开可看槽位、by-name 数量、super 逻辑分区，并对 boot/init_boot/vendor_boot/recovery/dtbo/vbmeta 逐个校验镜像头，判断是否被改坏；备份记录里的 .img 现在可直接「写入对应分区（救砖回滚）」，写前自动备份、写后校验。另含：底栏常驻、强制更新不可绕过、检测更新提速与多通道免 VPN 下载、分区排序与只看关键、备份记录管理、项目仓库入口、导出诊断报告。"
 }
