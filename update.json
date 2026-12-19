@@ -1,16 +1,16 @@
 {
-  "versionCode": 200007,
-  "versionName": "1.51",
+  "versionCode": 200010,
+  "versionName": "1.52",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200007.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.52-200010.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200007.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200007.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200007.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200007.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200007.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200007.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.52-200010.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.52-200010.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.52-200010.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.52-200010.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.52-200010.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.52-200010.apk"
   ],
-  "sha256": "a2bfd02f2681b87a31085f5539953d054f08e6bcd5b2f758a5cfcfc8300a4dd2",
-  "notes": "1.51 更新：无 Root 也能自动安装更新——新增无障碍服务「Dozjlc 自动安装」，在系统安装器界面自动点掉「安装/更新/打开」；设置→更新里可一键开启，开启后更新全程无手动操作。已 Root 仍走静默安装。另含：分区表与体检、备份一键回滚、底栏常驻、强制更新不可绕过、多通道免 VPN 更新、分区排序与只看关键、备份记录、诊断报告。"
+  "sha256": "eef46f55ba70aa21be1280929b2af1a4a16bc792a7135955aa3de183cfe13913",
+  "notes": "1.52 更新：版本号改为 1.52，关于页显示 版本+构建号（如 1.52（200010）），以后每个构建号都不同，不再出现「都是 1.51」分不清新旧；强制更新改为按构建号判断，同名版本也能强制升级。本版已隐藏「Root 静默安装」开关（默认生效）；无 Root 走无障碍自动安装；含分区表与体检、备份一键回滚、常驻底栏、多通道免 VPN 更新等。"
 }
