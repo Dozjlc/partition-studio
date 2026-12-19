@@ -1,8 +1,16 @@
 {
-  "versionCode": 200001,
-  "versionName": "1.50",
+  "versionCode": 200002,
+  "versionName": "1.51",
   "forced": true,
-  "url": "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.50.apk",
-  "sha256": "e40c4683e1fe834557fa9e0541030eb68f38c536f2808533d2a5456523851f60",
-  "notes": "1.50 强制更新：底栏换成 iOS26 液态玻璃（真 backdrop 采样、边缘折射、色散、可按压放大、可拖动切换、下滑收起）；分区/备份/设置逻辑不变。"
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
+  "alt": [
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51.apk"
+  ],
+  "sha256": "08182be165e0a7bef076e6482a6e2124d08dca6509a6e68a3da54046cf507684",
+  "notes": "1.51 更新：关于页新增“项目仓库”入口；更新改为 8 条通道并发探测（含国内 CDN、多个镜像），不开 VPN 也能检查与下载；设置-更新里新增“测试更新通道”，可看当前哪条通。底栏保持液态玻璃。"
 }
