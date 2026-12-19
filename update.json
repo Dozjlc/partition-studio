@@ -1,16 +1,16 @@
 {
-  "versionCode": 200004,
+  "versionCode": 200005,
   "versionName": "1.51",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200004.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200004.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk"
   ],
-  "sha256": "0e78f801f55b84d2e4c11ae78e65e82b64da3cdc5bf55e11ddbdd327309c0d23",
-  "notes": "1.51 更新：新增「分区表与体检」——设备卡片里点开可看槽位、by-name 数量、super 逻辑分区，并对 boot/init_boot/vendor_boot/recovery/dtbo/vbmeta 逐个校验镜像头，判断是否被改坏；备份记录里的 .img 现在可直接「写入对应分区（救砖回滚）」，写前自动备份、写后校验。另含：底栏常驻、强制更新不可绕过、检测更新提速与多通道免 VPN 下载、分区排序与只看关键、备份记录管理、项目仓库入口、导出诊断报告。"
+  "sha256": "b0e7b847c7fe0f383f6d1c2dfdd049959b818fab6565ba7cf05fb9e795295713",
+  "notes": "1.51 更新：有 Root 时更新改为「静默安装」——下完直接 pm install，不再弹系统安装器确认，装完自动拉起新版本；无 Root 自动回落到系统安装器。设置-更新里可关。另含：分区表与体检、备份一键回滚（救砖）、底栏常驻、强制更新不可绕过、多通道免 VPN 更新、分区排序与只看关键、备份记录、诊断报告。"
 }
