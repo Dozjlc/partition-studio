@@ -2,15 +2,15 @@
   "versionCode": 200003,
   "versionName": "1.51",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200003b.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200003b.apk"
   ],
-  "sha256": "fe886ce5313b73355bd5fbba86c402ab8637af63c6c32a58371a885121414423",
-  "notes": "1.51 更新：底栏常驻不消失；强制更新不可绕过（返回会重新拦截，已下载可直接继续安装）；分区列表支持排序与只看关键分区；备份页新增记录列表（查看/复制路径/删除）；关于页新增项目仓库与导出诊断报告；下载失败会自动换通道重试。"
+  "sha256": "7575f1ac740ecd2c61292a59a52a0fa9777fab5cddadfb81d98e1454d58e9e68",
+  "notes": "1.51 更新：底栏常驻不消失；强制更新不可绕过（返回会重新拦截，已下载可直接继续安装）；检测更新提速——8 条通道并发、短超时、上次结果秒回，自动检查 6 小时内不重复；下载失败或校验不一致自动换通道；分区列表支持排序与只看关键分区；备份页新增记录列表；关于页新增项目仓库与导出诊断报告。"
 }
