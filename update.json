@@ -1,16 +1,16 @@
 {
-  "versionCode": 200005,
+  "versionCode": 200006,
   "versionName": "1.51",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200006.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200005.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200005.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200006.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.51-200006.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200006.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200006.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200006.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.51-200006.apk"
   ],
-  "sha256": "b0e7b847c7fe0f383f6d1c2dfdd049959b818fab6565ba7cf05fb9e795295713",
-  "notes": "1.51 更新：有 Root 时更新改为「静默安装」——下完直接 pm install，不再弹系统安装器确认，装完自动拉起新版本；无 Root 自动回落到系统安装器。设置-更新里可关。另含：分区表与体检、备份一键回滚（救砖）、底栏常驻、强制更新不可绕过、多通道免 VPN 更新、分区排序与只看关键、备份记录、诊断报告。"
+  "sha256": "16ee91e9e9c41a3387d8f013b418f5b1bb407794809f42f66ea7725f830790e8",
+  "notes": "1.51 更新：设置里不再显示「Root 静默安装」开关，保持默认生效；其余同前（分区表与体检、备份一键回滚、底栏常驻、强制更新不可绕过、多通道免 VPN 更新、分区排序与只看关键、备份记录、诊断报告）。"
 }
