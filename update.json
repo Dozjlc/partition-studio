@@ -1,16 +1,16 @@
 {
-  "versionCode": 200011,
-  "versionName": "1.53",
+  "versionCode": 200012,
+  "versionName": "1.54",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.53-200011.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.54-200012.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.53-200011.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.53-200011.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.53-200011.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.53-200011.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.53-200011.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.53-200011.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.54-200012.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.54-200012.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.54-200012.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.54-200012.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.54-200012.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.54-200012.apk"
   ],
-  "sha256": "192cd95315eeff976d76fd09f2fc41dd93725276e0307ee4148e45492ea2271a",
-  "notes": "1.53：新增底部「工具」页 — 终端命令（sh 执行、结果可复制）、系统属性（getprop）、挂载总览（/proc/mounts）、诊断摘要（机型/系统/内核/存储/分区/备份数，可复制）。全部免 Root，不含 su 与重启项。"
+  "sha256": "d35b7359a03a930f342fa0e4f8f273bd84048d0174d7435da6e00f53b0995526",
+  "notes": "1.54：工具页补齐 电源与重启（重启 / Recovery / Bootloader / 关机，需 Root）、槽位（显示当前活动槽，一键切换 A/B，走 bootctl，重启生效）。终端等其余工具仍为免 Root。"
 }
