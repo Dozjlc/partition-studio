@@ -1,8 +1,8 @@
 {
-  "versionCode": 200000,
-  "versionName": "1.49",
+  "versionCode": 200001,
+  "versionName": "1.50",
   "forced": true,
-  "url": "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.49.apk",
-  "sha256": "180149340d9c0899a8af0f390adf80f4a11262a711342f69a2ec3cc38feda275",
-  "notes": "1.49 重要更新（必须更新）：底栏液态玻璃磨砂、选中块清透窗；字号跟随系统；切页弹性回弹；分区列表每项独立卡片，滑到顶/底边缘缩放回弹；设置-关于内可查看赞赏码。"
+  "url": "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.50.apk",
+  "sha256": "e40c4683e1fe834557fa9e0541030eb68f38c536f2808533d2a5456523851f60",
+  "notes": "1.50 强制更新：底栏换成 iOS26 液态玻璃（真 backdrop 采样、边缘折射、色散、可按压放大、可拖动切换、下滑收起）；分区/备份/设置逻辑不变。"
 }
