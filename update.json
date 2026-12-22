@@ -1,24 +1,24 @@
 {
-  "versionCode": 200013,
-  "versionName": "1.55",
+  "versionCode": 200056,
+  "versionName": "1.56",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.55-200013b.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.56-200056.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://jsd.onmicrosoft.cn/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://ghfast.top/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gh.llkk.cc/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gitproxy.click/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://gh-proxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://raw.gitmirror.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://cdn.statically.io/gh/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.55-200013b.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.55-200013b.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://jsd.onmicrosoft.cn/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://ghfast.top/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gh.llkk.cc/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gitproxy.click/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://gh-proxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://raw.gitmirror.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://cdn.statically.io/gh/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.56-200056.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.56-200056.apk"
   ],
-  "sha256": "fd0a6997ebdb711fe27ba53c6de78e507cc15a049478332e3ec6e46b552a6ae1",
-  "notes": "1.55：更新下载重写 — App 内多通道并行竞速（4 路同时下，谁先下完且 SHA-256 正确就用谁，12 秒无数据自动换线），不再依赖系统下载器；实时显示体积与速度，失败会列出每条通道的原因。有 Root 直接 pm install 静默装完。"
+  "sha256": "a06443e31ccebef19de5cd59c94545bcb5ac89e499ebfd6381f5f1de4a5d947d",
+  "notes": "1.56：底栏选中胶囊按下先滑到目标格、页面松手才切；胶囊弹簧放慢（67.3/8.4）；修复底栏液态玻璃左侧竖向条纹；关于页新增设备码（可点击复制）。管理员专属：更新 Boot 免密钥、底栏动画调试、强制检查更新、更新通道测速、自定义更新源、安装本地 APK（含降级）、跳过强制更新、系统设置直达、复制设备信息、导出诊断报告。"
 }
