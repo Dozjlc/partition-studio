@@ -1,24 +1,24 @@
 {
-  "versionCode": 200057,
-  "versionName": "1.57",
+  "versionCode": 200058,
+  "versionName": "1.58",
   "forced": true,
-  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.57-200057.apk",
+  "url": "https://cdn.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.58-200058.apk",
   "alt": [
-    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://jsd.onmicrosoft.cn/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://ghfast.top/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gh.llkk.cc/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gitproxy.click/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://gh-proxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://raw.gitmirror.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://cdn.statically.io/gh/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.57-200057.apk",
-    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.57-200057.apk"
+    "https://fastly.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gcore.jsdelivr.net/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://jsd.onmicrosoft.cn/gh/Dozjlc/ps-update@main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://ghfast.top/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gh.llkk.cc/https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gh-proxy.com/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://ghproxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gh.3w.pm/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gitproxy.click/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://gh-proxy.net/https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://raw.gitmirror.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://cdn.statically.io/gh/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://raw.githubusercontent.com/Dozjlc/ps-update/main/apk/Dozjlc-tool-v1.58-200058.apk",
+    "https://raw.githubusercontent.com/Dozjlc/partition-studio/main/apk/Dozjlc-tool-v1.58-200058.apk"
   ],
-  "sha256": "090187f748d0afef4242b92d999a8a7ffc9ad0de7b14881dabf0edcccf6ffebe",
-  "notes": "1.57：设置-关于中的「设备码」行改为仅管理员设备可见，普通用户界面不再显示；管理员设备仍可查看并点击复制。其它同 1.56。"
+  "sha256": "fac05678789b9e57b8269ad4cfe07a8c72e20ee440e61beac160c549d74660d5",
+  "notes": "1.58：底栏选中胶囊重做为液态玻璃透镜——选中项变成比底栏更高的圆形玻璃泡，背景与图标在泡内放大折射并溢出底栏上下边缘；底栏玻璃更通透，背后内容模糊透出更明显。其它同 1.57。"
 }
